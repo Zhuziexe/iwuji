@@ -155,9 +155,31 @@
 
     const html = wb.SheetNames.map((name, i) => {
       const sheet = wb.Sheets[name];
-      const tableHtml = window.XLSX.utils.sheet_to_html(sheet, {
-        id: 'work-sheet-' + i,
-      });
+      /* ★ sheet 可能缺失（SheetNames 有名字但 Sheets 无对象），
+         直接喂给 sheet_to_html 会抛 "Cannot read properties of undefined (reading 'indexOf')"。
+         逐个 sheet 做防御，单个失败不影响其它工作表。 */
+      if (!sheet) {
+        return `
+        <section class="work-sheet-section">
+          <h3 class="work-sheet-name">${esc(name)}</h3>
+          <div class="work-sheet work-sheet--empty">该工作表为空或无法解析</div>
+        </section>
+      `;
+      }
+      let tableHtml;
+      try {
+        tableHtml = window.XLSX.utils.sheet_to_html(sheet, {
+          id: 'work-sheet-' + i,
+        });
+      } catch (e) {
+        console.warn('[work] sheet_to_html failed', name, e);
+        return `
+        <section class="work-sheet-section">
+          <h3 class="work-sheet-name">${esc(name)}</h3>
+          <div class="work-sheet work-sheet--empty">该工作表解析失败</div>
+        </section>
+      `;
+      }
       return `
         <section class="work-sheet-section">
           <h3 class="work-sheet-name">${esc(name)}</h3>
@@ -222,7 +244,7 @@
     bundlename: BUNDLE,
     name: '吴际办公',
     icon: './assets/work.svg',
-    version: '1.0.0',
+    version: '1.0.2',
     devices: ['pc', 'iwuji'],
     fileTypes: [
       {
@@ -384,6 +406,13 @@
       }
       .work-sheet {
         overflow-x: auto;
+      }
+      .work-sheet--empty {
+        padding: 20px 16px;
+        color: #8a93a4;
+        font-size: var(--wj-fs-sm);
+        background: #f7f9fb;
+        border-radius: 8px;
       }
       .work-sheet table {
         border-collapse: collapse;

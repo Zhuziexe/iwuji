@@ -253,6 +253,10 @@ window.WujiAppInstaller = (() => {
       if (!bundle) return false;
       if (!this.has(bundle)) return false;
 
+      /* ★ 卸载前先彻底杀死正在运行的应用（前台 + 后台多任务卡片）。
+         否则应用 DOM/nav 还挂在后台列表里，桌面卸载后仍能在多任务看到它。 */
+      await closeRunning(bundle);
+
       const list = readAll();
       const rec = list.find(a => a.bundle === bundle);
       const src = rec?.src || '';

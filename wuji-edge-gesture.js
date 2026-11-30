@@ -73,9 +73,14 @@
     }
 
     let visible = false;
+    /* 突起拉出时锁定的纵向位置：拉出后固定不动，不再跟随手指上下。
+       null 表示尚未锁定（下次 showHandle 时按手指出现在哪就定在哪）。 */
+    let lockedY = null;
     function showHandle(side, type, y) {
       setIcon(side, type);
-      handle.style.top = y + 'px';
+      /* 首次拉出时把 Y 钉住；之后即使手指上下移动也不变 */
+      if (!visible || lockedY === null) lockedY = y;
+      handle.style.top = lockedY + 'px';
       if (!visible) {
         visible = true;
         /* 完全靠 CSS transition：先无动画置于「完全藏住」，再下一帧加 is-show
@@ -87,9 +92,6 @@
         handle.classList.add('is-show');
       }
     }
-    function moveHandle(y) {
-      handle.style.top = y + 'px';
-    }
     function setProgress(side, p) {
       handle.style.setProperty('--p', String(Math.max(0, Math.min(1, p))));
     }
@@ -97,6 +99,7 @@
       if (!visible) return;
       handle.classList.remove('is-show');
       visible = false;
+      lockedY = null;            /* 收回后解锁，下次拉出按当时手指位置重新定 */
       /* 保留 --p 到收回动画结束再清，避免收回瞬间 transform 目标跳变 */
       handle.style.setProperty('--p', '0');
     }
@@ -213,9 +216,9 @@
       const th = thresholdFor(side) || DEFAULT_THRESHOLD;
       progress = Math.max(0, Math.min(1, inward / th));
 
-      // 手柄：吸附侧边，只凸出一点点（最大 ~14px），跟随手指上下移动
+      /* 手柄：吸附侧边，只凸出一点点。
+         纵向位置在拉出时已锁定 → 这里只更新凸出进度，不再跟随手指上下。 */
       setProgress(side, progress);
-      moveHandle(Math.max(8, Math.min(rect.height - 8, localY)));
 
       const holdAllowed = (typeof cfg.allowHold === 'function')
         ? cfg.allowHold(side)

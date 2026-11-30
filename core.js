@@ -24,10 +24,16 @@ window.WujiApps = (() => {
   let booted = false;
 
   /* ★ 常驻应用白名单（只能由系统内置、且 bundle 精确匹配）。
-     电话需要后台常驻监听来电（PeerJS），不能随应用退出被卸载。
+     - 电话：需要后台常驻监听来电（PeerJS），不能随应用退出被卸载；
+     - 时钟：需要在系统开机/关机时处理闹钟与倒计时。
+     这些应用的 onBoot/onShutdown 只在「系统开机 / 系统关机」触发，
+     其它应用则是在「应用启动 / 应用被杀」时触发。
      这是硬编码的系统级白名单：第三方应用即使声明 persistent 也无效，
      杜绝绕过按需加载常驻内存。 */
-  const PERSISTENT_APPS = new Set(['com.wujios.phone']);
+  const PERSISTENT_APPS = new Set([
+    'com.wujios.phone',
+    'com.wujios.clock',
+  ]);
 
   /* =========================================================
      设备过滤

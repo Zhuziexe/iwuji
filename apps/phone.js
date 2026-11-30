@@ -190,7 +190,8 @@
       const ctx = ensureCtx();
       if (!ctx) throw new Error('AudioContext 未就绪');
 
-      const sampleRate = 16000;
+      /* 采样率 11025Hz：铃声不需要高保真，比 16000 再省约 31% 内存。 */
+      const sampleRate = 11025;
       const totalSec = 18;
       const offline = new OfflineAudioContext(1, Math.ceil(sampleRate * totalSec), sampleRate);
 

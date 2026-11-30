@@ -329,8 +329,6 @@
     initialRoute: 'home',
     version: '1.1.6',
 
-    /* ★ 回到前台时刷新主题列表（主题市场下载/删除后切回即最新）。
-       用函数钩子，不再依赖事件广播。 */
     foreground() {
       try { foregroundRefresh?.(); } catch (e) { console.error('[settings foreground]', e); }
     },

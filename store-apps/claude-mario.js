@@ -269,7 +269,13 @@
     const VIEW_OFF = 130;        // 世界整体上移量：地面落在底部并露出泥土带
     const GRAV = 0.867, MOVE = 3.65, JUMP = -13.24, MAXFALL = 14.6, BOUNCE = -9.86;
     const SPEED_POOP = 1.31, SPEED_DEEP = 1.97;
-    const W_P = 40, H_P = 40;
+    /* ★ 修复「跳跃被上方方块挡住」：
+       原 W_P=40 几乎等于瓦片 T=42，resolveY() 向上检测时 left..right 常常
+       横跨两个瓦片列，导致头顶擦到旁边的方块，1 格宽的缝也跳不过去。
+       把碰撞宽度收窄到 26（仍保持 40 的身高，视觉上仍是正常比例的小人），
+       当玩家居中时头部只落在单个瓦片列内，能顺利穿过一格宽的空隙。
+       绘制仍用玩家自身 w/h，所以小人会稍瘦一点，但完全不影响观感。 */
+    const W_P = 26, H_P = 40;
 
     let disposed = false;
     function isActive() {
@@ -797,7 +803,7 @@
     bundlename: BUNDLE,
     name: 'Claude大冒险',
     icon: './assets/claude-mario.svg',
-    version: '1.0.1',
+    version: '1.0.2',
     author: 'wujinb',
     description: '12 关平台跳跃',
     initialRoute: 'home',

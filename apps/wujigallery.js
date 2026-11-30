@@ -663,6 +663,11 @@ WujiApps.register({
                 devices: window.WujiDevices?.normalizeDevices?.(app)
                   || (Array.isArray(app.devices) && app.devices.length
                     ? app.devices.slice() : undefined),
+                /* ★ 同时把 fileTypes 传下去：否则应用未打开时 meta 里没有它，
+                   WujiFileOpener 识别不到该应用能打开文件
+                   （表现为「必须先打开一次应用才能作为文件接收器」）。 */
+                fileTypes: Array.isArray(app.fileTypes) && app.fileTypes.length
+                  ? app.fileTypes.slice() : undefined,
               }),
               sleep(1000),
             ]);

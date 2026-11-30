@@ -240,6 +240,10 @@
 
     /* ---------------- 滚动 / 上滑杀后台 ---------------- */
     let drag = null;
+    /* ★ 鼠标/触控笔拖动后浏览器仍会派发 click（触屏的 touchmove 会取消 click，
+       但鼠标不会）。若不拦截，桌面端「上滑杀后台 / 左右滑卡片」松手后会误打开应用。
+       松手后短暂抑制一次卡片 click。 */
+    let suppressClickUntil = 0;
     canvas.addEventListener('pointerdown', e => {
       if (!open || animating) return;
       if (e.target.closest('.wj-mt-btn')) return;
@@ -279,6 +283,9 @@
       drag = null;
       const dyTotal = (e && e.clientY != null) ? (e.clientY - d.y) : (d.dy || 0);
 
+      /* 确实拖动过 → 抑制随后那次 click，避免误打开应用 */
+      if (d.lock) suppressClickUntil = performance.now() + 400;
+
       if (d.lock === 'v') {
         const card = track.children[index];
         if (dyTotal < -140 && entries[index]) {
@@ -302,6 +309,8 @@
     /* ---------------- 点击中间卡片 → 进入应用 ---------------- */
     track.addEventListener('click', e => {
       if (!open || animating) return;
+      /* 刚刚拖动过（上滑杀后台 / 左右滑卡片）→ 忽略这次 click */
+      if (performance.now() < suppressClickUntil) return;
       const card = e.target.closest('.wj-mt-card');
       if (!card) return;
       const i = Array.prototype.indexOf.call(track.children, card);

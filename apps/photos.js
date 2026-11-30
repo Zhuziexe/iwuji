@@ -13,6 +13,15 @@
   /* 当前挂载页面的刷新回调（foreground 钩子调用） */
   let foregroundRefresh = null;
 
+  /* ★ 网格页的刷新回调：详情页删除照片后主动调用。
+     应用内 push/pop 不会触发 foreground 钩子，若不显式通知，
+     返回网格页时虚拟列表的 cells 缓存还是旧的 → 已删照片的格子残留。 */
+  let gridReload = null;
+
+  function notifyGridReload() {
+    try { gridReload?.(); } catch (e) { console.warn('[photos] grid reload', e); }
+  }
+
   function hasImgExt(name) {
     const dot = name.lastIndexOf('.');
     if (dot < 0) return false;
@@ -631,6 +640,12 @@
             reload();
           };
 
+          /* ★ 详情页删除照片后回来，也要重载（应用内 pop 不触发 foreground） */
+          gridReload = () => {
+            if (disposed) return;
+            reload();
+          };
+
           loadFiles();
 
           return () => {
@@ -638,6 +653,7 @@
             clearTimeout(resizeTimer);
             ro.disconnect();
             if (foregroundRefresh) foregroundRefresh = null;
+            if (gridReload) gridReload = null;
             for (const rec of cells.values()) destroyCell(rec);
             cells.clear();
           };
@@ -805,6 +821,8 @@
             try {
               await WujiFileSystem.remove(['Pictures', currentName]);
               window.dispatchEvent(new CustomEvent('wuji:photos-changed'));
+              /* ★ 通知网格页重载：否则返回后已删照片的格子还残留 */
+              notifyGridReload();
               if (navigator.vibrate) { try { navigator.vibrate(12); } catch { } }
               const i = idx();
               list.splice(i, 1);

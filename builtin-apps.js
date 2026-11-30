@@ -12,7 +12,22 @@ const BUILTIN_APPS = [
     { bundlename: 'com.wujios.themes', name: '主题', icon: './assets/themes.svg', src: 'apps/themes.js' },
     { bundlename: 'com.wujios.taskmgr', name: '任务管理器', icon: './assets/taskmgr.svg', src: 'apps/taskmgr.js', devices: ['pc'] },
     { bundlename: 'com.wujios.files', name: '文件管理', icon: './assets/files.svg', src: 'apps/files.js' },
-    { bundlename: 'com.wujios.filepreview', name: '文件预览', icon: './assets/filepreview.svg', src: 'apps/filepreview.js', hidden: true },
+    {
+        bundlename: 'com.wujios.filepreview', name: '文件预览', icon: './assets/filepreview.svg',
+        src: 'apps/filepreview.js', hidden: true,
+        fileTypes: [
+            { ext: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg', 'ico', 'avif', 'heic'], role: 'viewer' },
+            { ext: ['mp4', 'webm', 'mov', 'm4v', 'mkv', 'avi', 'ogv'], role: 'viewer' },
+            { ext: ['mp3', 'wav', 'ogg', 'flac', 'm4a', 'aac', 'opus', 'wma', 'amr', 'aiff', 'ape', 'oga'], role: 'viewer' },
+            {
+                ext: ['txt', 'md', 'markdown', 'json', 'xml', 'html', 'htm', 'css',
+                    'js', 'mjs', 'ts', 'jsx', 'tsx', 'yml', 'yaml', 'ini', 'toml', 'log',
+                    'sh', 'bat', 'ps1', 'py', 'rb', 'go', 'rs', 'java', 'c', 'h', 'cpp', 'hpp',
+                    'cs', 'php', 'sql', 'lua', 'csv', 'tsv'],
+                role: 'viewer'
+            },
+        ],
+    },
     { bundlename: 'com.wujios.terminal', name: '终端', icon: './assets/terminal.svg', src: 'apps/terminal.js', devices: ['pc'] }
 ];
 

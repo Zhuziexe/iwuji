@@ -3,6 +3,191 @@
   const NOTIF_ID = 1001;
   const pad2 = n => String(n).padStart(2, '0');
 
+  /* =========================================================
+     闹铃（计时器超时铃声）
+       与电话来电铃声同一套思路：用 OfflineAudioContext 离线渲染一段
+       合成旋律（钢琴泛音 + 弦乐低音 + 混响），渲染成 AudioBuffer 后
+       用硬件 loop 循环播放，零额外 CPU 开销。
+     ========================================================= */
+  const Alarm = (() => {
+    let buffer = null;
+    let bufferPromise = null;
+    let source = null;
+    let playing = false;
+
+    const STEP = 0.32;                 // 每步时长（秒）
+    /* 简单的上下行琶音，明亮但不刺耳 */
+    const MELODY = [
+      784, 988, 1175, 1568, 1175, 988,
+      880, 1047, 1319, 1760, 1319, 1047,
+    ];
+    const BASS = [196, 196, 175, 175];  // 每 3 拍换一次低音
+
+    function ensureCtx() {
+      return window.WujiAudio?.get?.() || null;
+    }
+    function unlock() {
+      try { window.WujiAudio?.unlock?.(); } catch { }
+    }
+
+    /* 钢琴式泛音：多个正弦按比例叠加，指数衰减 */
+    function schedulePiano(ctx, dest, freq, start, dur, gain) {
+      const partials = [
+        { ratio: 1.0, amp: 1.00, decay: 1.0 },
+        { ratio: 2.0, amp: 0.45, decay: 0.7 },
+        { ratio: 3.0, amp: 0.22, decay: 0.5 },
+        { ratio: 4.0, amp: 0.10, decay: 0.35 },
+      ];
+      for (const p of partials) {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq * p.ratio * 1.006, start);
+        osc.frequency.exponentialRampToValueAtTime(freq * p.ratio, start + 0.04);
+
+        const peak = gain * p.amp;
+        const decayTime = Math.max(0.08, dur * p.decay * 2.2);
+        g.gain.setValueAtTime(0.0001, start);
+        g.gain.exponentialRampToValueAtTime(peak, start + 0.004);
+        g.gain.exponentialRampToValueAtTime(peak * 0.35, start + decayTime * 0.35);
+        g.gain.exponentialRampToValueAtTime(0.0001, start + decayTime);
+
+        osc.connect(g);
+        g.connect(dest);
+        osc.start(start);
+        osc.stop(start + decayTime + 0.02);
+      }
+    }
+
+    /* 弦乐式低音：锯齿波 + 低通滤波 */
+    function scheduleString(ctx, dest, freq, start, dur, gain) {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      const f = ctx.createBiquadFilter();
+      osc.type = 'sawtooth';
+      osc.frequency.value = freq;
+      f.type = 'lowpass';
+      f.frequency.value = 620;
+      f.Q.value = 0.3;
+
+      const atk = 0.05, rel = Math.min(0.3, dur * 0.5);
+      g.gain.setValueAtTime(0.0001, start);
+      g.gain.exponentialRampToValueAtTime(gain, start + atk);
+      g.gain.setValueAtTime(gain, start + Math.max(atk + 0.01, dur - rel));
+      g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+
+      osc.connect(f); f.connect(g); g.connect(dest);
+      osc.start(start);
+      osc.stop(start + dur + 0.02);
+    }
+
+    /* 简易混响：噪声脉冲响应 + Convolver */
+    function createReverb(ctx) {
+      const duration = 1.8, decay = 2.4;
+      const len = Math.floor(ctx.sampleRate * duration);
+      const impulse = ctx.createBuffer(2, len, ctx.sampleRate);
+      for (let ch = 0; ch < 2; ch++) {
+        const d = impulse.getChannelData(ch);
+        for (let i = 0; i < len; i++) {
+          const n = i / len;
+          d[i] = (Math.random() * 2 - 1) * Math.pow(1 - n, decay);
+        }
+      }
+      const conv = ctx.createConvolver();
+      conv.buffer = impulse;
+      return conv;
+    }
+
+    async function renderBuffer() {
+      const sampleRate = 16000;
+      const totalSec = MELODY.length * STEP * 2;
+      const offline = new OfflineAudioContext(1, Math.ceil(sampleRate * totalSec), sampleRate);
+
+      const master = offline.createGain();
+      master.gain.value = 0.85;
+
+      const reverb = createReverb(offline);
+      const wet = offline.createGain(); wet.gain.value = 0.38;
+      const dry = offline.createGain(); dry.gain.value = 1.0;
+      master.connect(dry);
+      master.connect(reverb);
+      reverb.connect(wet);
+      dry.connect(offline.destination);
+      wet.connect(offline.destination);
+
+      const rounds = 2;
+      for (let r = 0; r < rounds; r++) {
+        const base = 0.05 + r * MELODY.length * STEP;
+        MELODY.forEach((freq, i) => {
+          schedulePiano(offline, master, freq, base + i * STEP, STEP * 1.6, 0.16);
+        });
+        for (let i = 0; i < BASS.length; i++) {
+          scheduleString(offline, master, BASS[i], base + i * 3 * STEP, 3 * STEP, 0.10);
+        }
+      }
+
+      return await offline.startRendering();
+    }
+
+    function getBuffer() {
+      if (buffer) return Promise.resolve(buffer);
+      if (!bufferPromise) {
+        bufferPromise = renderBuffer()
+          .then(b => { buffer = b; return b; })
+          .catch(e => { bufferPromise = null; throw e; });
+      }
+      return bufferPromise;
+    }
+
+    return {
+      unlock,
+
+      /* 预渲染：提前把 AudioBuffer 准备好（可选） */
+      prerender() {
+        return getBuffer().catch(e => console.warn('[Alarm] 预渲染失败', e));
+      },
+
+      async start() {
+        if (playing) return;
+        unlock();
+        playing = true;
+
+        const ctx = ensureCtx();
+        if (!ctx) { playing = false; return; }
+
+        try {
+          if (ctx.state === 'suspended') { try { await ctx.resume(); } catch { } }
+          const buf = await getBuffer();
+          if (!playing) return;          // 等 buffer 期间被 stop 了
+
+          source = ctx.createBufferSource();
+          source.buffer = buf;
+          source.loop = true;            // 硬件循环，零开销
+          source.connect(ctx.destination);
+          source.start();
+
+          if (navigator.vibrate) {
+            try { navigator.vibrate([300, 150, 300, 150, 500]); } catch { }
+          }
+        } catch (e) {
+          console.warn('[Alarm] 播放失败', e);
+          playing = false;
+        }
+      },
+
+      stop() {
+        playing = false;
+        if (source) {
+          try { source.stop(); } catch { }
+          try { source.disconnect(); } catch { }
+          source = null;
+        }
+      },
+
+      get isPlaying() { return playing; },
+    };
+  })();
+
   const Timer = (() => {
     let total = 5 * 60;
     let remaining = total;
@@ -68,6 +253,9 @@
           try { navigator.vibrate([200, 100, 200, 100, 400]); } catch (e) {}
         }
 
+        /* 响铃：离线渲染的合成闹铃，循环播放直到用户关闭 */
+        try { Alarm.start(); } catch (e) { console.warn('[Alarm] start', e); }
+
         WujiOverlay.open({ bundlename: BUNDLE, name: 'timeoutoverlay' });
         emit();
       }
@@ -125,6 +313,7 @@
       reset() {
         if (status === 'running') return;
         stopTick();
+        try { Alarm.stop(); } catch { }
         status = 'idle';
         remaining = total;
         overtimeStart = 0;
@@ -134,6 +323,7 @@
 
       dismiss() {
         stopTick();
+        try { Alarm.stop(); } catch { }
         status = 'idle';
         remaining = total;
         overtimeStart = 0;
@@ -154,9 +344,12 @@
     onBoot() {
       /* 脚本加载后 Timer 已是 idle，这里显式重置一次防脏（覆盖安装场景） */
       Timer.dismiss();
+      /* 预渲染闹铃，超时时能立刻出声（不阻塞） */
+      Alarm.prerender();
     },
     onShutdown() {
       Timer.dismiss();
+      try { Alarm.stop(); } catch { }
     },
 
     styles: `
@@ -445,9 +638,7 @@
         justify-content: center;
         gap: 25px;
         padding: 56px 42px calc(67px + env(safe-area-inset-bottom, 0px));
-        background: rgba(12, 18, 36, .6);
-        backdrop-filter: blur(3px) saturate(105%);
-        -webkit-backdrop-filter: blur(3px) saturate(105%);
+        background: rgba(12, 18, 36, .7);
         color: #fff;
         text-align: center;
         user-select: none;
@@ -483,15 +674,6 @@
         overflow: hidden;
         margin-top: 36px;
         box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14);
-      }
-      .ov-slider__fill {
-        position: absolute;
-        left: 0; top: 0; bottom: 0;
-        width: 88px;
-        border-radius: 1399px;
-        background: rgba(255, 255, 255, .22);
-        transition: width .05s linear;
-        pointer-events: none;
       }
       .ov-slider__hint {
         position: absolute;
@@ -537,7 +719,6 @@
               <div class="ov-timeout__count" id="ovCount">00:00</div>
 
               <div class="ov-slider" id="ovSlider">
-                <div class="ov-slider__fill" id="ovFill"></div>
                 <div class="ov-slider__hint" id="ovHint">滑动来关闭</div>
                 <div class="ov-slider__knob" id="ovKnob">
                   <svg viewBox="0 0 24 24" fill="none"
@@ -555,7 +736,6 @@
         mount(root) {
           const countEl  = root.querySelector('#ovCount');
           const sliderEl = root.querySelector('#ovSlider');
-          const fillEl   = root.querySelector('#ovFill');
           const knobEl   = root.querySelector('#ovKnob');
 
           let intervalId = setInterval(() => {
@@ -576,7 +756,6 @@
               ? 'transform .2s cubic-bezier(.2,.7,.3,1)'
               : 'none';
             knobEl.style.transform = `translateX(${pos}px)`;
-            fillEl.style.width = (pos + 88) + 'px';
           }
 
           function computeMax() {
@@ -631,6 +810,8 @@
 
         unmount(root) {
           root._ovCleanup?.();
+          /* overlay 因任何原因被关闭时都确保铃声停止（兜底） */
+          try { Alarm.stop(); } catch { }
         },
       },
     ],

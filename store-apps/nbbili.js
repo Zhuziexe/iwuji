@@ -1,6 +1,6 @@
 (() => {
   // ==================== 常量 ====================
-  const BUNDLE = 'com.wujinb.wujibili';
+  const BUNDLE = 'com.nbbili.nbbili';
   const PROXY = 'https://wujibili.pages.dev/proxy?target=';
   const API_RCMD = 'https://api.bilibili.com/x/web-interface/wbi/index/top/feed/rcmd';
   const API_SEARCH = 'https://api.bilibili.com/x/web-interface/wbi/search/type';
@@ -88,8 +88,8 @@
 
   WujiApps.registerInstalled({
     bundlename: BUNDLE,
-    name: '吴际哔哩',
-    icon: './assets/wujibili.svg',
+    name: '牛逼哔哩',
+    icon: './assets/nbbili.svg',
     initialRoute: 'home',
     version: '1.0.5',
 
@@ -350,7 +350,7 @@
             <div class="bli-page">
               <div class="bli-header">
                 <div class="bli-title-row">
-                  <div class="wj-title" id="bliTitle">吴际哔哩</div>
+                  <div class="wj-title" id="bliTitle">牛逼哔哩</div>
                   <button class="bli-refresh" id="bliRefresh" type="button">刷新</button>
                 </div>
                 <div class="bli-search-row">
@@ -450,7 +450,7 @@
             state.keyword = '';
             state.loading = true;
 
-            titleEl.textContent = '吴际哔哩';
+            titleEl.textContent = '牛逼哔哩';
             clearBtn.hidden = true;
             refreshBtn.hidden = false;
             refreshBtn.disabled = true;

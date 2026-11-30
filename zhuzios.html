@@ -2364,6 +2364,54 @@
       })();
       window.WujiWindows = WujiWindows;
 
+      /* ============================================================
+         全局音频：与 wujios 的 window.WujiAudio 保持一致。
+         电话铃声 / 计时器闹铃都通过它取 AudioContext，缺了在 PC 上就没声音。
+         浏览器要求实时播放需用户手势解锁，这里挂首次交互自动解锁。
+         ============================================================ */
+      window.WujiAudio = (() => {
+        let ctx = null;
+
+        function get() {
+          if (ctx) return ctx;
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return null;
+          try { ctx = new AC(); } catch { return null; }
+          return ctx;
+        }
+
+        async function unlock() {
+          const c = get();
+          if (!c) return false;
+          if (c.state === 'suspended') {
+            try { await c.resume(); } catch { }
+          }
+          return c.state === 'running';
+        }
+
+        /* 首次用户交互自动解锁（只需一次）：鼠标点击/键盘/触摸都算 */
+        (function bindAutoUnlock() {
+          let done = false;
+          const events = ['pointerdown', 'keydown', 'touchstart'];
+          const handler = () => {
+            if (done) return;
+            unlock().then(ok => {
+              if (!ok) return;
+              done = true;
+              events.forEach(t => {
+                try { document.removeEventListener(t, handler, true); } catch { }
+              });
+            }).catch(() => { });
+          };
+          events.forEach(t => {
+            try { document.addEventListener(t, handler, { capture: true, passive: true }); }
+            catch { }
+          });
+        })();
+
+        return { get, unlock, get state() { return ctx ? ctx.state : 'closed'; } };
+      })();
+
       /* 注入 installer：更新/卸载前先杀掉运行中的窗口，避免换脚本后残留 */
       try {
         window.WujiAppInstaller?.setRunningAppCloser?.(

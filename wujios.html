@@ -2987,18 +2987,9 @@
         requestAnimationFrame(tick);
       });
 
-      const [, appResults] = await Promise.all([
-        progressPromise,
-        updateAllMarketApps().catch(e => {
-          console.warn('[update] 应用更新失败', e);
-          return [];
-        }),
-      ]);
-
-      if (appResults.length) {
-        const ok = appResults.filter(r => r.ok).length;
-        console.log(`[update] 市场应用更新完成：${ok}/${appResults.length}`);
-      }
+      /* ★ 系统升级只升级系统本身，不连带升级市场应用
+         （应用更新应由用户在应用市场里主动触发）。 */
+      await progressPromise;
 
       Store.set('wujios.lastbootversion', '1.1.103');
 
@@ -3221,8 +3212,9 @@
     /* =========================================================
        预加载
        ========================================================= */
-    /* ★ 开机只加载「系统常驻应用」（电话），让它的 PeerJS 在 boot 时就位、
-       后台常驻监听来电。其它应用仍是打开时才加载。 */
+    /* ★ 开机只加载「系统常驻应用」（电话、时钟）。
+       电话让 PeerJS 在 boot 时就位后台监听来电；时钟让 onBoot 处理闹钟/倒计时。
+       其它应用仍是打开时才加载。 */
     async function preloadPersistentApps() {
       const list = BUILTIN_APPS.filter(m =>
         WujiApps.isPersistent?.(m.bundlename) && WujiApps.deviceAllowed(m));
@@ -3658,9 +3650,9 @@
         onKill(bundle) {
           killBackground(bundle);
         },
-        notifyOOM(bundle) {
-          try { WujiToast?.show?.(`已释放后台：${WujiApps.get(bundle)?.name || bundle}`); } catch { }
-        },
+        /* ★ 静默杀：OOM 释放后台时不给任何提示，用户不会察觉
+           （多任务列表里那张卡片会悄悄消失）。 */
+        notifyOOM() { },
       });
       window.WujiMultitaskInstance = mt;
 
@@ -3705,7 +3697,10 @@
       /* canStart：锁屏/密码、下拉面板、应用根路由禁用 等统一拦截 */
       function canStartEdge(x, y, side) {
         if (S.power !== 'running' || S.view === 'locked' || S.screenOff) return false;
-        /* ★ 弹窗打开时不再拦截侧滑 —— 让手势先用于关闭弹窗 */
+        /* ★ 应用级 overlay（来电、倒计时等）打开时：彻底禁用侧滑手势。
+           overlay 只能由应用自己关闭（点击接听/挂断、超时等），
+           侧滑/长按都无法关闭，也不会误操作到底层应用。 */
+        if (window.WujiOverlay?.isOpen) return false;
         if (window.PanelSystem?.isOpen) return false;
         const rect = osEl.getBoundingClientRect();
         // 顶部 30px 是通知/控制中心下拉区，不触发侧滑
@@ -3734,10 +3729,14 @@
         threshold: () => Math.min(75, Math.max(48, osEl.clientWidth * 0.15)),
         canStart: canStartEdge,
         modeForSide,
-        /* 弹窗打开时也允许长按切多任务（弹窗随应用一起进后台，切回来还在） */
-        allowHold: side => S.view === 'app' && !mt.isOpen,
+        /* overlay 打开时手势整体禁用（canStartEdge 已拦截），这里再兜一层 */
+        allowHold: side => S.view === 'app' && !mt.isOpen && !window.WujiOverlay?.isOpen,
         onCommit(side, mode) {
           if (animatingGuard) return;
+          /* ★ 应用级 overlay（来电/倒计时等）打开时：什么都不做。
+             overlay 只能由应用自己关闭（接听/挂断/超时），
+             侧滑既不关闭 overlay，也不能继续返回或退出应用。 */
+          if (window.WujiOverlay?.isOpen) return;
           /* ★ 弹窗打开时：普通侧滑(back)优先关弹窗；
              长按切成 ≡(home) 则照常进多任务，不被这里拦截。 */
           if (mode !== 'home' && window.WujiDialog?.isOpen) {
@@ -3787,6 +3786,8 @@
          有路由栈：pop 页面（销毁页面局部变量）。 */
       function handleAppBack() {
         if (S.view !== 'app') return;
+        /* ★ 有 overlay 时：直接吞掉返回，既不关 overlay 也不关应用 */
+        if (window.WujiOverlay?.isOpen) return;
         /* ★ 有弹窗时，侧滑返回优先关闭弹窗，而不是退出应用/页面 */
         if (window.WujiDialog?.isOpen) {
           try { window.WujiDialog.dismissBySwipe(); } catch { }
@@ -3801,7 +3802,6 @@
           return;
         }
         // 主页：退出应用 → 移到后台（保留 DOM/状态），回桌面
-        try { window.WujiOverlay?.closeAll?.(); } catch { }
         if (currentBackHandler) {
           try { if (currentBackHandler()) return; } catch { }
         }

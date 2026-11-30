@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <rect width="256" height="256" fill="#6c5ce7"/>
+  <!-- 迷宫外框与墙：粗实线，简洁几何风 -->
+  <g fill="none" stroke="#ffffff" stroke-width="14" stroke-linecap="square" stroke-linejoin="miter">
+    <rect x="36" y="36" width="184" height="184"/>
+    <path d="M 88 36 V 88 H 36"/>
+    <path d="M 140 36 V 62 H 190"/>
+    <path d="M 220 90 H 164 V 118 H 116"/>
+    <path d="M 36 140 H 90 V 190"/>
+    <path d="M 118 220 V 164 H 164 V 220"/>
+  </g>
+  <!-- 起点（黄）与终点（绿） -->
+  <circle cx="62" cy="62" r="11" fill="#ffd34d"/>
+  <circle cx="196" cy="196" r="11" fill="#5bd67f"/>
+</svg>
