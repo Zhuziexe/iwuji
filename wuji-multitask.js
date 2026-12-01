@@ -23,7 +23,6 @@
       ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   }
 
-  /* 大/小应用图标：统一圆角，img 继承容器圆角 */
   function iconMarkup(app, size, cls) {
     const icon = app?.icon || '';
     if (/^(https?:|data:|\.{1,2}\/|\/)/.test(icon)) {
@@ -59,7 +58,6 @@
     const emptyEl = root.querySelector('#wjMtEmpty');
     const snapshot = root.querySelector('#wjMtSnapshot');
 
-    /* ---------------- 状态 ---------------- */
     let open = false;
     let entries = [];
     let index = 0;
@@ -75,14 +73,12 @@
       } catch { return {}; }
     }
 
-    /* ---------------- 构建卡片 ----------------
-       需求5：应用是一个透明容器 —— 上面一行 小图标+文字，下面是整张白色圆角卡片。 */
     function buildCard(entry) {
       const meta = entry.meta || metaFor(entry.bundle);
       const bigSize = 73;
       const smallSize = 32;
       const card = document.createElement('div');
-      card.className = 'wj-mt-card';   /* 透明容器 */
+      card.className = 'wj-mt-card';
       card.dataset.bundle = entry.bundle;
       card.innerHTML = `
         <div class="wj-mt-card__head">
@@ -98,7 +94,6 @@
       return card;
     }
 
-    /* ---------------- 布局：三卡 左露一点/中完整/右露一点 ---------------- */
     let cardW = 0, gap = 0, canvasW = 0, canvasH = 0;
     function measure() {
       canvasW = canvas.clientWidth || (osEl?.clientWidth || 0);
@@ -111,7 +106,6 @@
       return canvasW / 2 - cardW / 2 + (i - index) * (cardW + gap);
     }
     function cardY() {
-      /* 卡片总高 = head(50+8) + panel(4/3 * cardW)，垂直居中；略微上移靠近按钮 */
       const totalH = 58 + cardW * 4 / 3;
       return -totalH / 2 - 10;
     }
@@ -123,7 +117,6 @@
           ? 'transform .34s cubic-bezier(.22,.61,.36,1)'
           : 'none';
         card.style.transform = `translate3d(${cardX(i)}px,${cardY()}px,0)`;
-        /* 需求4：所有卡片 opacity 一致 */
         card.style.opacity = '1';
         card.style.removeProperty('margin-top');
       });
@@ -133,13 +126,12 @@
       track.innerHTML = '';
       const list = getList();
       entries = list.map(e => ({ ...e, meta: e.meta || metaFor(e.bundle) }));
-      emptyEl.hidden = entries.length > 0;   /* 需求7 */
+      emptyEl.hidden = entries.length > 0;
       entries.forEach(e => track.appendChild(buildCard(e)));
       if (index >= entries.length) index = Math.max(0, entries.length - 1);
       applyLayout(false);
     }
 
-    /* ---------------- 进入动画 ---------------- */
     function prepareSnapshot(bundle) {
       const meta = metaFor(bundle);
       snapshot.innerHTML = `
@@ -150,7 +142,6 @@
       snapshot.style.transition = 'none';
       snapshot.style.transformOrigin = 'top left';
       snapshot.style.transform = '';
-      /* 起始：铺满全屏、圆角 0 → 收缩到卡片时圆角渐变到 22px */
       snapshot.style.left = '0px';
       snapshot.style.top = '0px';
       snapshot.style.width = (osEl?.clientWidth || window.innerWidth) + 'px';
@@ -167,15 +158,11 @@
         if (!card) return { left: canvasW / 2 - 60, top: 100, width: 120, height: 160, radius: '22px' };
         const panel = card.querySelector('.wj-mt-card__panel') || card;
         const r = panel.getBoundingClientRect();
-        /* ★ 直接用目标卡片的实际圆角，保证动画结束和卡片圆角完全一致 */
         return {
           left: r.left, top: r.top, width: r.width, height: r.height,
           radius: getComputedStyle(panel).borderRadius || '22px',
         };
       })();
-      /* 用 left/top/width/height 收缩，而不是 transform:scale：
-         scale 会把 border-radius 一起缩放，导致圆角视觉上不会"渐渐变大"。
-         直接改尺寸时，border-radius 在元素自身坐标系里从 0→22px 平滑增长。 */
       requestAnimationFrame(() => requestAnimationFrame(() => {
         snapshot.style.transition =
           'left .42s cubic-bezier(.22,.61,.36,1), top .42s cubic-bezier(.22,.61,.36,1), ' +
@@ -238,16 +225,11 @@
       });
     }
 
-    /* ---------------- 滚动 / 上滑杀后台 ---------------- */
     let drag = null;
-    /* ★ 鼠标/触控笔拖动后浏览器仍会派发 click（触屏的 touchmove 会取消 click，
-       但鼠标不会）。若不拦截，桌面端「上滑杀后台 / 左右滑卡片」松手后会误打开应用。
-       松手后短暂抑制一次卡片 click。 */
     let suppressClickUntil = 0;
     canvas.addEventListener('pointerdown', e => {
       if (!open || animating) return;
       if (e.target.closest('.wj-mt-btn')) return;
-      /* 不 setPointerCapture：否则 click 会被重定向到 canvas，卡片点击失效 */
       drag = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, lock: null,
                target: e.target };
     });
@@ -260,10 +242,9 @@
         drag.lock = Math.abs(dx) > Math.abs(dy) ? 'h' : 'v';
       }
       if (drag.lock === 'v') {
-        /* 需求8：上滑从 0 开始跟手，不要瞬间跳下去 */
         const card = track.children[index];
         if (card) {
-          const offset = Math.min(0, dy);          // 只向上
+          const offset = Math.min(0, dy);
           card.style.transition = 'none';
           card.style.transform = `translate3d(${cardX(index)}px, ${cardY() + offset}px, 0)`;
           card.style.opacity = String(Math.max(0.25, 1 + offset / 400));
@@ -283,7 +264,6 @@
       drag = null;
       const dyTotal = (e && e.clientY != null) ? (e.clientY - d.y) : (d.dy || 0);
 
-      /* 确实拖动过 → 抑制随后那次 click，避免误打开应用 */
       if (d.lock) suppressClickUntil = performance.now() + 400;
 
       if (d.lock === 'v') {
@@ -306,10 +286,8 @@
     canvas.addEventListener('pointercancel', () => { drag = null; applyLayout(true); });
     window.addEventListener('resize', () => { if (open) applyLayout(false); });
 
-    /* ---------------- 点击中间卡片 → 进入应用 ---------------- */
     track.addEventListener('click', e => {
       if (!open || animating) return;
-      /* 刚刚拖动过（上滑杀后台 / 左右滑卡片）→ 忽略这次 click */
       if (performance.now() < suppressClickUntil) return;
       const card = e.target.closest('.wj-mt-card');
       if (!card) return;
@@ -318,8 +296,6 @@
       if (!entry) return;
       if (i !== index) { index = i; applyLayout(true); return; }
 
-      /* 点击卡片：白底圆角从卡片放大到全屏，图标保持固定大小居中，
-         放大完成后切前台并淡出遮罩。避免图标被 inline width:100% 撑大。 */
       const panel = card.querySelector('.wj-mt-card__panel') || card;
       const rect = panel.getBoundingClientRect();
       const meta = entry.meta || metaFor(entry.bundle);
@@ -331,7 +307,6 @@
       fly.style.width = rect.width + 'px';
       fly.style.height = rect.height + 'px';
       fly.style.borderRadius = getComputedStyle(panel).borderRadius;
-      /* 固定尺寸图标，不随 fly 放大（和桌面图标一致 73px / 17px 圆角） */
       const iconSize = 73;
       const iconWrap = document.createElement('div');
       iconWrap.className = 'wj-mt-fly__icon';
@@ -341,8 +316,6 @@
       root.appendChild(fly);
       animating = true;
 
-      /* 图标在 fly 中相对：先用绝对定位固定在 fly 中心，fly 放大时视觉位置会跟着走，
-         但图标本身尺寸不变；放大结束把图标淡出。 */
       requestAnimationFrame(() => requestAnimationFrame(() => {
         fly.style.transition = 'left .38s cubic-bezier(.22,.61,.36,1), top .38s cubic-bezier(.22,.61,.36,1), width .38s cubic-bezier(.22,.61,.36,1), height .38s cubic-bezier(.22,.61,.36,1), border-radius .38s cubic-bezier(.22,.61,.36,1)';
         fly.style.left = '0px';
@@ -362,7 +335,6 @@
       }));
     });
 
-    /* ---------------- 底部按钮（透明容器 + 半透明胶囊按钮） ---------------- */
     root.querySelector('.wj-mt-bottom').addEventListener('click', e => {
       const btn = e.target.closest('.wj-mt-btn');
       if (!btn) return;
@@ -373,13 +345,10 @@
       }
     });
 
-    /* ---------------- 杀后台 ---------------- */
     function killCard(i) {
       const entry = entries[i];
       if (!entry) return;
       const card = track.children[i];
-      /* 记录删除前每张卡片的实际位置，供剩余卡片做平移归位动画。
-         必须在 splice / renderCards 之前取，因为那会改变 index 与 DOM。 */
       const before = [];
       Array.prototype.forEach.call(track.children, (c, idx) => {
         before.push({ x: cardX(idx), y: cardY() });
@@ -401,17 +370,11 @@
       }, 300);
     }
 
-    /* 剩余卡片：从旧位置平移到新位置（不做翻转）。
-       renderCards 重建 DOM 后卡片会瞬间落在终点，所以这里用记录下的旧位置
-       做一次位移补间，让卡片平滑滑到新位置。WAAPI 默认 fill:none，
-       结束后回到 inline 的终点，不会跳变。 */
     function slideOthers(before, killedIndex) {
       Array.prototype.forEach.call(track.children, (card, newIdx) => {
-        /* 重建后的新索引 → 删除前的旧索引 */
         const oldIdx = newIdx < killedIndex ? newIdx : newIdx + 1;
         const from = before[oldIdx] || { x: cardX(newIdx), y: cardY() };
         const to = { x: cardX(newIdx), y: cardY() };
-        /* 终点先写进 inline style 并把 transition 关掉，避免和 WAAPI 动画抢 transform。 */
         card.style.transition = 'none';
         card.style.transform = `translate3d(${to.x}px, ${to.y}px, 0)`;
         card.animate(
@@ -444,9 +407,6 @@
       }, 340);
     }
 
-    /* ---------------- WujiOOMKiller ----------------
-       只保留数量限制：每 3 秒检查一次后台数，超过上限(6)随机杀一个。
-       不做掉帧采样，不监听 visibilitychange。 */
     function bgCount() {
       try { return hooks.getBackgroundCount ? hooks.getBackgroundCount() : getList().length; }
       catch { return 0; }

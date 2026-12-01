@@ -108,8 +108,7 @@
     </div>
 
     <div class="view view--app" id="appView">
-      <div class="app-screen-frozen" id="appScreenFrozen" hidden></div>
-      <div class="app-screen" id="appScreen"></div>
+      <div class="app-screens" id="appScreens"></div>
     </div>
 
     <!-- ============ 多任务（由 wuji-multitask.js 注入 #os） ============ -->
@@ -317,7 +316,38 @@
     const lockedView = document.getElementById('lockedView');
     const homeView = document.getElementById('homeView');
     const appView = document.getElementById('appView');
-    const appScreen = document.getElementById('appScreen');
+
+    /* =========================================================
+       ShadowRoot 共享样式表（constructable stylesheet）
+       ★ 不用动态 <link>：搬移 shadow host（后台↔前台）时 Chromium 会
+         重新解析相对路径 <link>，造成短暂 FOUC（h2 变浏览器默认大字号，
+         过一会 CSS 到了才恢复）。adoptedStyleSheets 直接复用 head 里已加载的
+         同源样式表：同步生效、无网络请求、DOM 搬移不会重新解析。
+       ========================================================= */
+    /* tokens.css 不注入：--wj-* 变量定义在 :root，天然继承穿过 Shadow 边界。
+       components / dialog 直接 adopt head 里已有的 CSSStyleSheet 对象——
+       同一份对象、浏览器只解析一次，不复制规则（复制 = 重复注入 = 卡顿）。
+       ★ 惰性获取：脚本执行时 head 的 <link> 可能还没加载完，document.styleSheets
+       里找不到；必须在真正建应用时再取。 */
+    function getSharedSheets() {
+      const out = [];
+      if (document.adoptedStyleSheets === undefined) return out;
+      for (const href of ['styles/components.css', 'styles/dialog.css']) {
+        try {
+          const link = document.querySelector(`link[rel="stylesheet"][href="${href}"]`);
+          if (link && link.sheet) out.push(link.sheet);
+        } catch (e) { /* 取不到就退回 <link> */ }
+      }
+      return out;
+    }
+
+    function adoptSharedStyles(shadow) {
+      const sheets = getSharedSheets();
+      if (sheets.length) {
+        try { shadow.adoptedStyleSheets = sheets; return true; } catch (e) { }
+      }
+      return false;
+    }
 
     let _suppressClicksUntil = 0;
 
@@ -1456,7 +1486,7 @@
         const targetLeft = Math.round((window.innerWidth - size) / 2);
         const targetTop = Math.round((window.innerHeight - size) / 2);
 
-        const HOLD = 50, GROW = 480, FADE = 220;
+        const HOLD = 30, GROW = 360, FADE = 140;
         const EASE = 'cubic-bezier(.4, 0, .2, 1)';
 
         const mask = document.createElement('div');
@@ -1532,8 +1562,8 @@
           setTimeout(async () => {
             try { await contentReady; } catch { }
 
-            appScreen.style.transition = 'none';
-            appScreen.style.opacity = '1';
+            appScreens.style.transition = 'none';
+            appScreens.style.opacity = '1';
 
             flyingIcon.style.transition = `opacity ${FADE}ms ease`;
             flyingIcon.style.opacity = '0';
@@ -1544,7 +1574,7 @@
             setTimeout(() => {
               mask.remove();
               flyingIcon.remove();
-              appScreen.style.opacity = '';
+              appScreens.style.opacity = '';
               resolve();
             }, FADE + 30);
           }, GROW);
@@ -1625,8 +1655,8 @@
         setTimeout(async () => {
           try { await contentReady; } catch { }
 
-          appScreen.style.transition = 'none';
-          appScreen.style.opacity = '1';
+          appScreens.style.transition = 'none';
+          appScreens.style.opacity = '1';
 
           iconBox.style.transition = `opacity ${FADE}ms ease`;
           iconBox.style.opacity = '0';
@@ -1636,13 +1666,13 @@
 
           setTimeout(() => {
             mask.remove();
-            appScreen.style.opacity = '';
+            appScreens.style.opacity = '';
             resolve();
           }, FADE + 30);
         }, DUR + 30);
       });
     }
-    const appScreenFrozen = document.getElementById('appScreenFrozen');
+    const appScreens = document.getElementById('appScreens');
 
     /* =========================================================
        后台应用管理（替代旧 app-frozen）
@@ -1719,13 +1749,9 @@
     function dialogRootFor(bundle) {
       const b = bundle || S.currentBundle;
       if (!b) return null;
-      let host = null;
-      if (S.view === 'app' && S.currentBundle === b) {
-        host = appScreen.querySelector('[data-wj-platform="wujios"]');
-      } else {
-        const bg = findBackground(b);
-        if (bg) host = bg.hostEl.querySelector('[data-wj-platform="wujios"]');
-      }
+      /* 实例永久挂在 #appScreens 下，用 data-bundle 定位其 shadowHost */
+      const screen = appScreens.querySelector(`.wj-app-screen[data-bundle="${CSS.escape(b)}"]`);
+      const host = screen && screen.querySelector('[data-wj-platform="wujios"]');
       if (host && host.shadowRoot) return { root: host.shadowRoot, bundle: b };
       return null;
     }
@@ -1742,28 +1768,36 @@
         return null;
       }
 
-      // 重复进入后台：先清旧的同 bundle 后台
-      const dup = findBackground(bundle);
-      if (dup) killBackground(bundle);
+      /* ★ 重复进入后台：正常情况下 openApp 会复用后台实例，不应出现 dup。
+         万一出现（历史残留 / 外部路径强开），不要 kill 旧实例——kill 会触发
+         dispose + unloadAppCode + 重新注入，制造 mount/dispose 循环。
+         这里只把旧的同 bundle 后台挪出栈（DOM 留着随新实例一起隐藏），
+         避免每开一次就换一个脚本 VM。 */
+      const dupIndex = S.backgroundApps.findIndex(e => e.bundle === bundle);
+      if (dupIndex >= 0) {
+        const stale = S.backgroundApps.splice(dupIndex, 1)[0];
+        try { stale.screenEl?.classList.remove('is-active'); } catch { }
+      }
 
-      /* ★ 媒体后台策略：进入后台一律暂停 audio/video（性能优先，不留后台播放）。
-         恢复前台不自动 resume —— 由用户/应用自行决定，避免状态错乱。 */
-      appScreen.querySelectorAll('audio, video').forEach(el => {
-        try { el.pause(); } catch { }
-      });
+      /* ★ 媒体后台策略：进入后台一律暂停 audio/video（性能优先）。
+         恢复前台不自动 resume —— 由用户/应用自行决定。 */
+      const activeScreen = appScreens.querySelector('.wj-app-screen.is-active');
+      if (activeScreen) {
+        activeScreen.querySelectorAll('audio, video').forEach(el => {
+          try { el.pause(); } catch { }
+        });
+      }
 
-      // 应用页面 DOM 容器（保留引用，不销毁）
-      const host = document.createElement('div');
-      host.className = 'wj-bg-host';
-      host.style.cssText = 'position:absolute;inset:0;overflow:hidden;visibility:hidden;pointer-events:none;';
-      while (appScreen.firstChild) host.appendChild(appScreen.firstChild);
-      appScreenFrozen.appendChild(host);
-      appScreenFrozen.hidden = false;
+      /* ★ 不搬移 DOM，只隐藏当前实例：
+         iframe 不会重载、滚动位置自然保留、CSS 不会重新解析。 */
+      const screenEl = activeScreen || appScreens.querySelector(`.wj-app-screen[data-bundle="${CSS.escape(bundle)}"]`);
+      if (screenEl) screenEl.classList.remove('is-active');
+      appScreens.hidden = false;
 
       const entry = {
         bundle,
         params: S.currentParams,
-        hostEl: host,
+        screenEl,
         nav: currentNav,
         backHandler: currentBackHandler,
       };
@@ -1784,13 +1818,13 @@
       if (i < 0) return false;
       const entry = S.backgroundApps.splice(i, 1)[0];
       try { entry.nav?.destroy?.(); } catch (e) { console.error('[killBackground nav]', e); }
-      try { entry.hostEl?.remove?.(); } catch { }
+      try { entry.screenEl?.remove?.(); } catch { }
       try { window.WujiDialog?.closeByBundle?.(bundle); } catch { }
       try { WujiApps.shutdownOne?.(bundle); } catch { }
       try { window.WujiLife?.kill?.(bundle); } catch { }
       /* ★ 杀后台：清副作用并把应用降级回 meta，丢弃函数引用释放内存 */
       unloadAppCode(bundle);
-      if (!S.backgroundApps.length) appScreenFrozen.hidden = true;
+      if (!S.backgroundApps.length) appScreens.hidden = true;
       window.dispatchEvent(new CustomEvent('wuji:app-killed', { detail: { bundle } }));
       return true;
     }
@@ -1805,13 +1839,16 @@
       const i = S.backgroundApps.findIndex(e => e.bundle === bundle);
       if (i < 0) return false;
       const entry = S.backgroundApps.splice(i, 1)[0];
-      appScreen.innerHTML = '';
-      appScreen.style.transition = 'none';
-      appScreen.style.transform = '';
-      appScreen.style.opacity = '';
-      while (entry.hostEl.firstChild) appScreen.appendChild(entry.hostEl.firstChild);
-      entry.hostEl.remove();
-      if (!S.backgroundApps.length) appScreenFrozen.hidden = true;
+      /* ★ 不搬移 DOM：先把别的 active 实例隐藏，再把本实例设 active。
+         iframe 不重载、滚动不丢、CSS 不重新解析。 */
+      appScreens.querySelectorAll('.wj-app-screen.is-active').forEach(el => el.classList.remove('is-active'));
+      if (entry.screenEl) {
+        entry.screenEl.classList.add('is-active');
+        appScreens.hidden = false;
+      }
+      appScreens.style.transition = 'none';
+      appScreens.style.transform = '';
+      appScreens.style.opacity = '';
 
       S.currentBundle = entry.bundle;
       S.currentParams = entry.params;
@@ -1828,13 +1865,10 @@
     function freezeCurrentApp() { return backgroundCurrentApp(); }
     function destroyFrozenApp() { killAllBackground(); }
     function restoreFrozenApp() {
-      // 旧 goBackApp 用 frozenState；后台栈以最新后台为目标
       const last = S.backgroundApps[S.backgroundApps.length - 1];
       return last ? foregroundBackground(last.bundle) : false;
     }
     async function openApp(bundle, sourceEl, params, animType) {
-      /* ★ 任何路径打开应用（含通知中心点击）都要先清掉多任务界面，避免残留；
-         并恢复桌面 opacity，保证随后回桌面时图标可见。 */
       if (window.WujiMultitaskInstance?.isOpen) {
         try { window.WujiMultitaskInstance.hide(); } catch { }
         try { window.PanelSystem?.close?.(); } catch { }
@@ -1857,6 +1891,48 @@
             detail: { bundle, params: params || {} },
           }));
         } catch { }
+        return;
+      }
+
+      if (S.view !== 'app' && findBackground(bundle)) {
+        if (params && Object.keys(params).length) {
+          try {
+            window.dispatchEvent(new CustomEvent('wuji:app-params', {
+              detail: { bundle, params: params || {} },
+            }));
+          } catch { }
+        }
+
+        let reuseAnim = animType;
+        if (!reuseAnim) reuseAnim = sourceEl ? 'icon-fly' : 'slide-up';
+
+        let reuseIconInfo = null;
+        if (reuseAnim === 'icon-fly') {
+          const iconEl = sourceEl?.querySelector('.app__icon');
+          if (iconEl && iconEl.offsetWidth > 0) {
+            reuseIconInfo = {
+              size: iconEl.offsetWidth,
+              br: getComputedStyle(iconEl).borderRadius,
+              styleAttr: iconEl.getAttribute('style') || '',
+              html: iconEl.innerHTML,
+              rect: iconEl.getBoundingClientRect(),
+            };
+          } else {
+            reuseAnim = 'slide-up';
+          }
+        }
+
+        foregroundBackground(bundle);
+        appScreens.style.transition = 'none';
+        appScreens.style.transform = '';
+        appScreens.style.opacity = '0';
+        try { WujiTheme.post('app-enter', { bundle }); } catch { }
+
+        const readyNow = Promise.resolve();
+        const reuseAnimPromise = (reuseAnim === 'icon-fly' && reuseIconInfo)
+          ? playIconFlyEnter(reuseIconInfo, readyNow)
+          : playSlideUpEnter(app, null, readyNow);
+        reuseAnimPromise.catch(() => { });
         return;
       }
 
@@ -1909,6 +1985,9 @@
           oldNav = currentNav;
           currentNav = null;
 
+          /* ★ 不搬移应用 DOM：旧实例仍在 #appScreens，只隐藏它；
+             ghost 仅作视觉遮罩，避免 iframe 重载。 */
+          appScreens.querySelectorAll('.wj-app-screen.is-active').forEach(el => el.classList.remove('is-active'));
           oldGhost = document.createElement('div');
           oldGhost.style.cssText = `
         position: absolute;
@@ -1918,7 +1997,6 @@
         transform: translateY(0);
         background: var(--wj-bg, #fff);
       `;
-          while (appScreen.firstChild) oldGhost.appendChild(appScreen.firstChild);
           appView.appendChild(oldGhost);
         } else {
           if (currentNav) {
@@ -1945,17 +2023,27 @@
         }
 
         setView('app');
-        appScreen.style.transition = 'none';
-        appScreen.style.transform = '';
-        appScreen.style.opacity = '0';
+        appScreens.style.transition = 'none';
+        appScreens.style.transform = '';
+        appScreens.style.opacity = '0';
         try { WujiTheme.post('app-enter', { bundle }); } catch { }
 
-        appScreen.innerHTML = '';
+        /* ★ 应用实例永久挂在 #appScreens，用 .wj-app-screen 容器 + is-active
+           切换可见性。不搬移 DOM → iframe 不重载、滚动不丢、CSS 不重解析。
+           清掉同 bundle 的旧实例（正常路径下后台复用会先走 foregroundBackground）。 */
+        appScreens.querySelectorAll(`.wj-app-screen[data-bundle="${CSS.escape(bundle)}"]`).forEach(el => el.remove());
+        appScreens.querySelectorAll('.wj-app-screen.is-active').forEach(el => el.classList.remove('is-active'));
+
+        const screen = document.createElement('div');
+        screen.className = 'wj-app-screen is-active';
+        screen.dataset.bundle = bundle;
+        appScreens.appendChild(screen);
+        appScreens.hidden = false;
 
         const shadowHost = document.createElement('div');
         shadowHost.style.cssText = 'position:absolute;inset:0;overflow:hidden;';
         shadowHost.dataset.wjPlatform = 'wujios';
-        appScreen.appendChild(shadowHost);
+        screen.appendChild(shadowHost);
 
         const shadow = shadowHost.attachShadow({ mode: 'open' });
 
@@ -2000,16 +2088,21 @@
   `;
         shadow.appendChild(baseStyle);
 
-        const compLink = document.createElement('link');
-        compLink.rel = 'stylesheet';
-        compLink.href = 'styles/components.css';
-        shadow.appendChild(compLink);
+        /* ★ 优先用 adoptedStyleSheets 同步复用 components/dialog（tokens 变量
+           由 :root 继承穿透 Shadow，无需注入）；DOM 搬移（后台↔前台）不会
+           重新解析、不会 FOUC，也不重复解析规则。老浏览器回退到动态 <link>。 */
+        const adopted = adoptSharedStyles(shadow);
+        if (!adopted) {
+          const compLink = document.createElement('link');
+          compLink.rel = 'stylesheet';
+          compLink.href = 'styles/components.css';
+          shadow.appendChild(compLink);
 
-        /* 弹窗样式：对话框挂载在本应用 ShadowRoot 内，必须在这里引入样式 */
-        const dialogLink = document.createElement('link');
-        dialogLink.rel = 'stylesheet';
-        dialogLink.href = 'styles/dialog.css';
-        shadow.appendChild(dialogLink);
+          const dialogLink = document.createElement('link');
+          dialogLink.rel = 'stylesheet';
+          dialogLink.href = 'styles/dialog.css';
+          shadow.appendChild(dialogLink);
+        }
 
         const appStyleEl = document.createElement('style');
         shadow.appendChild(appStyleEl);
@@ -2130,10 +2223,15 @@
         try { app?.unmount?.(); } catch { }
       }
 
-      appScreen.innerHTML = '';
-      appScreen.style.transition = 'none';
-      appScreen.style.transform = '';
-      appScreen.style.opacity = '';
+      /* ★ 移除前台实例的 screen（永久容器）；后台实例若同 bundle 也一并清除 */
+      if (closingBundle) {
+        appScreens.querySelectorAll(`.wj-app-screen[data-bundle="${CSS.escape(closingBundle)}"]`).forEach(el => el.remove());
+      }
+      appScreens.querySelectorAll('.wj-app-screen.is-active').forEach(el => el.classList.remove('is-active'));
+      if (!appScreens.querySelector('.wj-app-screen')) appScreens.hidden = true;
+      appScreens.style.transition = 'none';
+      appScreens.style.transform = '';
+      appScreens.style.opacity = '';
 
       S.currentBundle = null;
       S.currentParams = null;
@@ -2161,8 +2259,8 @@
 
     function closeApp() {
       const w = appView.offsetWidth;
-      appScreen.style.transition = 'transform .26s cubic-bezier(.4,0,.6,1)';
-      appScreen.style.transform = `translateX(${w}px)`;
+      appScreens.style.transition = 'transform .26s cubic-bezier(.4,0,.6,1)';
+      appScreens.style.transform = `translateX(${w}px)`;
       setTimeout(finishCloseApp, 260);
     }
 
@@ -2562,7 +2660,7 @@
         startY = y;
         deltaX = 0;
         dir = null;
-        appScreen.style.transition = 'none';
+        appScreens.style.transition = 'none';
         return true;
       }
 
@@ -2598,7 +2696,7 @@
         if (dx <= 0) {
           deltaX = 0;
           if (navDragging) currentNav.dragMove(0);
-          else appScreen.style.transform = '';
+          else appScreens.style.transform = '';
           return;
         }
 
@@ -2606,9 +2704,9 @@
 
         if (navDragging) {
           currentNav.dragMove(dx);
-          appScreen.style.transform = '';
+          appScreens.style.transform = '';
         } else {
-          appScreen.style.transform = `translateX(${dx}px)`;
+          appScreens.style.transform = `translateX(${dx}px)`;
         }
       }
 
@@ -2617,8 +2715,8 @@
         dragging = false;
 
         if (deltaX === 0) {
-          appScreen.style.transition = 'none';
-          appScreen.style.transform = '';
+          appScreens.style.transition = 'none';
+          appScreens.style.transform = '';
           if (navDragging) { currentNav.dragCancel(); navDragging = false; }
           dir = null;
           return;
@@ -2630,23 +2728,23 @@
         if (navDragging) {
           currentNav.dragEnd(deltaX, 0.25);
           navDragging = false;
-          appScreen.style.transition = 'none';
-          appScreen.style.transform = '';
+          appScreens.style.transition = 'none';
+          appScreens.style.transform = '';
         } else if (deltaX > threshold) {
           if (window.WujiDialog?.isOpen) {
-            appScreen.style.transition = 'transform .24s ease';
-            appScreen.style.transform = '';
-            setTimeout(() => { appScreen.style.transition = 'none'; }, 240);
+            appScreens.style.transition = 'transform .24s ease';
+            appScreens.style.transform = '';
+            setTimeout(() => { appScreens.style.transition = 'none'; }, 240);
           } else if (currentNav && currentNav.isGestureBlocked?.()) {
-            appScreen.style.transition = 'transform .24s ease';
-            appScreen.style.transform = '';
-            setTimeout(() => { appScreen.style.transition = 'none'; }, 240);
+            appScreens.style.transition = 'transform .24s ease';
+            appScreens.style.transform = '';
+            setTimeout(() => { appScreens.style.transition = 'none'; }, 240);
           } else if (currentBackHandler && currentBackHandler()) {
-            appScreen.style.transition = 'transform .26s cubic-bezier(.4,0,.6,1)';
-            appScreen.style.transform = '';
+            appScreens.style.transition = 'transform .26s cubic-bezier(.4,0,.6,1)';
+            appScreens.style.transform = '';
           } else {
-            appScreen.style.transition = 'transform .26s cubic-bezier(.4,0,.6,1)';
-            appScreen.style.transform = `translateX(${w}px)`;
+            appScreens.style.transition = 'transform .26s cubic-bezier(.4,0,.6,1)';
+            appScreens.style.transform = `translateX(${w}px)`;
             setTimeout(() => {
               if (!goBackApp()) {
                 finishCloseApp();
@@ -2654,22 +2752,22 @@
             }, 260);
           }
         } else {
-          appScreen.style.transition = 'transform .24s ease';
-          appScreen.style.transform = '';
-          setTimeout(() => { appScreen.style.transition = 'none'; }, 240);
+          appScreens.style.transition = 'transform .24s ease';
+          appScreens.style.transform = '';
+          setTimeout(() => { appScreens.style.transition = 'none'; }, 240);
         }
         deltaX = 0;
         dir = null;
       }
 
-      appScreen.addEventListener('touchstart', e => {
+      appScreens.addEventListener('touchstart', e => {
         if (e.target.tagName === 'IFRAME') return;
         const t = e.touches[0];
         if (!t) return;
         beginGesture(t.clientX, t.clientY);
       }, { passive: true });
 
-      appScreen.addEventListener('touchmove', e => {
+      appScreens.addEventListener('touchmove', e => {
         if (e.target.tagName === 'IFRAME') return;
         const t = e.touches[0];
         if (!t) return;
@@ -2678,28 +2776,28 @@
         });
       }, { passive: false });
 
-      appScreen.addEventListener('touchend', endGesture);
-      appScreen.addEventListener('touchcancel', endGesture);
+      appScreens.addEventListener('touchend', endGesture);
+      appScreens.addEventListener('touchcancel', endGesture);
 
-      appScreen.addEventListener('pointerdown', e => {
+      appScreens.addEventListener('pointerdown', e => {
         if (e.pointerType !== 'mouse') return;
         if (e.button !== 0) return;
         if (e.target.tagName === 'IFRAME') return;
         beginGesture(e.clientX, e.clientY);
       });
 
-      appScreen.addEventListener('pointermove', e => {
+      appScreens.addEventListener('pointermove', e => {
         if (e.pointerType !== 'mouse') return;
         if (e.target.tagName === 'IFRAME') return;
         moveGesture(e.clientX, e.clientY, null);
       });
 
-      appScreen.addEventListener('pointerup', e => {
+      appScreens.addEventListener('pointerup', e => {
         if (e.pointerType !== 'mouse') return;
         endGesture();
       });
 
-      appScreen.addEventListener('pointercancel', e => {
+      appScreens.addEventListener('pointercancel', e => {
         if (e.pointerType !== 'mouse') return;
         endGesture();
       });
@@ -2728,13 +2826,20 @@
     const BootAudio = (() => {
       let ctx = null;
       let unlocked = false;
+      let unlockPending = false;   // 防重入：解锁请求最多同时一个
 
       function ensureCtx() {
         return window.WujiAudio.get();
       }
 
       function unlock() {
-        window.WujiAudio.unlock().then(ok => { unlocked = ok; }).catch(() => { });
+        /* 已经解锁 / 正在解锁 → 直接返回，保证「最多解锁一次」 */
+        if (unlocked || unlockPending) return;
+        unlockPending = true;
+        window.WujiAudio.unlock().then(ok => {
+          unlocked = !!ok;
+          unlockPending = false;
+        }).catch(() => { unlockPending = false; });
       }
 
       function attachUnlock() {
@@ -2892,8 +2997,8 @@
       homeView.style.opacity = '';
       homeView.style.removeProperty('visibility');
       appView.style.removeProperty('visibility');
-      appScreen.style.transition = 'none';
-      appScreen.style.transform = '';
+      appScreens.style.transition = 'none';
+      appScreens.style.transform = '';
 
       setScreenOff(false);
 
@@ -2987,11 +3092,9 @@
         requestAnimationFrame(tick);
       });
 
-      /* ★ 系统升级只升级系统本身，不连带升级市场应用
-         （应用更新应由用户在应用市场里主动触发）。 */
       await progressPromise;
 
-      Store.set('wujios.lastbootversion', '1.1.103');
+      Store.set('wujios.lastbootversion', '1.1.104');
 
       await sleep(400);
       setPower('shuttingdown');
@@ -3009,10 +3112,8 @@
       const lastVersion = Store.get('wujios.lastbootversion', null);
 
       if (lastVersion === null) {
-        /* 首次开机：直接写版本，正常开机 */
-        Store.set('wujios.lastbootversion', '1.1.103');
-      } else if (lastVersion !== '1.1.103') {
-        /* 已有旧版本号且不是 1.1.103 → 更新 */
+        Store.set('wujios.lastbootversion', '1.1.104');
+      } else if (lastVersion !== '1.1.104') {
         await runUpdate();
         return;
       }
@@ -3022,10 +3123,8 @@
     async function powerOff() {
       if (S.power !== 'running' && S.power !== 'booting') return;
       setPower('shuttingdown');
-      /* 先杀掉所有后台应用（各自 onShutdown + unload），否则它们的清理会漏 */
       try { killAllBackground(); } catch (e) { console.error(e); }
       try { disposeCurrentApp(); } catch (e) { console.error(e); }
-      /* WujiApps.shutdown() 现在只负责常驻应用（电话）的系统关机 onShutdown */
       try { WujiApps.shutdown(); } catch (e) { console.error(e); }
       try { WujiOverlay?.closeAll?.(); } catch { }
 
@@ -3058,14 +3157,11 @@
         catch { return resolve(); }
         req.onsuccess = () => resolve();
         req.onerror = () => resolve();
-        /* 别的 tab 还开着这个库 → 删不掉，只能放行，无法完全解决 */
         req.onblocked = () => resolve();
       })));
     }
 
-    /* 清除全部用户数据 → 重启 */
     async function clearAllData() {
-      /* 1. 关掉所有浮层，避免残留 */
       try { HardwareUI?.hideMenu?.(); } catch { }
       try { WujiDialog.close(); } catch { }
       try { WujiOverlay.closeAll(); } catch { }
@@ -3074,7 +3170,6 @@
       try { WujiNotification.clearAll(); } catch { }
       setScreenOff(false);
 
-      /* 2. 停应用：先 shutdown 让应用清定时器/监听，再 dispose 当前页面 */
       const wasRunning = (S.power === 'running' || S.power === 'booting');
       if (wasRunning) {
         setPower('shuttingdown');
@@ -3082,30 +3177,23 @@
         try { WujiApps.shutdown(); } catch (e) { console.error(e); }
       }
 
-      /* 3. 把已安装应用从内存注册表也摘掉
-            —— 否则 Store 清了、桌面却还显示已安装应用，直到刷新 */
       try {
         for (const app of WujiApps.installeds()) {
           try { WujiApps.unregister(app.bundlename); } catch { }
         }
       } catch { }
 
-      /* 4. 删 IndexedDB：先走 AppStorage 的完整清理（含 apis Map 与 mem 降级） */
       try { await AppStorage.destroy(); }
       catch (e) { console.warn('[clear-data] AppStorage.destroy', e); }
-      /* 再兜底扫一遍 wujios-* 前缀（为未来拆库留余地） */
       try { await deleteWujiosDatabases(); }
       catch (e) { console.warn('[clear-data] deleteWujiosDatabases', e); }
 
-      /* 5. 清 localStorage / sessionStorage */
       try { Store.reset(); } catch (e) { console.warn('[clear-data] Store.reset', e); }
       try { sessionStorage.removeItem('wujios:restore-pending'); } catch { }
 
-      /* 6. 主题：unmount 清 shadow DOM 与 CSS 变量，init 重新加载系统默认 */
       try { WujiTheme.unmount(); } catch { }
       try { WujiTheme.init(); } catch { }
 
-      /* 7. 桌面：清 Store 里的 layout，按当前注册表重新 seed */
       try {
         DesktopLayout.reset();
         DesktopLayout.seedFromRegistry();
@@ -3113,8 +3201,6 @@
         renderHome();
       } catch (e) { console.warn('[clear-data] DesktopLayout', e); }
 
-      /* 8. 回到 off → 重新开机（powerOn 会走 lastbootversion 检查，
-            此时 Store 已清空，会走首次开机分支，不触发更新动画） */
       setPower('off');
       setView('locked');
       S.viewBeforeLock = 'home';
@@ -3122,13 +3208,9 @@
       powerOn();
     }
     async function restart() {
-      /* 让应用有机会在页面卸载前保存状态（onShutdown） */
       try { WujiApps.shutdown(); } catch (e) { console.error(e); }
-      /* reload 后 S.power 回到 off，用这个标记触发自动开机 */
       try { sessionStorage.setItem('wujios:restore-pending', '1'); } catch { }
-      /* 重启前尽量解锁音频；reload 后新 AudioContext 仍需浏览器放行 */
       try { window.WujiAudio?.unlock?.(); } catch { }
-      /* 真正重载页面：所有应用脚本重新注入执行，代码改动立即生效 */
       try { window.location.reload(); } catch { }
     }
 
@@ -3148,6 +3230,10 @@
       if (d.type !== 'iwuji:control') return;
 
       switch (d.action) {
+        case 'unlock-audio':
+          try { BootAudio.unlock(); } catch { }
+          break;
+
         case 'power-on': powerOn(); break;
         case 'power-off': powerOff(); break;
         case 'restart': restart(); break;
@@ -3209,12 +3295,6 @@
       }, { capture: true });
     })();
 
-    /* =========================================================
-       预加载
-       ========================================================= */
-    /* ★ 开机只加载「系统常驻应用」（电话、时钟）。
-       电话让 PeerJS 在 boot 时就位后台监听来电；时钟让 onBoot 处理闹钟/倒计时。
-       其它应用仍是打开时才加载。 */
     async function preloadPersistentApps() {
       const list = BUILTIN_APPS.filter(m =>
         WujiApps.isPersistent?.(m.bundlename) && WujiApps.deviceAllowed(m));
@@ -3226,8 +3306,6 @@
 
     let _builtinPreloadScheduled = false;
     function scheduleBuiltinPreload() {
-      /* ★ 不再开机预加载所有应用 —— 应用改为「打开时才加载代码」，
-         避免所有应用函数常驻内存。常驻应用由 preloadPersistentApps 单独处理。 */
       return;
 
       if (_builtinPreloadScheduled) return;
@@ -3561,8 +3639,8 @@
           if (S.view === 'app') {
             try { window.WujiOverlay?.closeAll?.(); } catch { }
             backgroundCurrentApp();
-            appScreen.style.transition = 'none';
-            appScreen.style.transform = '';
+            appScreens.style.transition = 'none';
+            appScreens.style.transform = '';
             setView('home');
             try { WujiTheme.post('app-exit', {}); } catch { }
             notifyParent('app-close', {});
@@ -3625,17 +3703,14 @@
             openApp(bundle, null, null, 'slide-up');
           }
           setView('app');
-          appScreen.style.transition = 'none';
-          appScreen.style.transform = '';
-          appScreen.style.opacity = '1';
+          appScreens.style.transition = 'none';
+          appScreens.style.transform = '';
+          appScreens.style.opacity = '1';
           try { WujiTheme.post('app-enter', { bundle }); } catch { }
-          /* ★ 立刻隐藏多任务层，确保应用露出（不要等 fly 结束） */
           try { mt.hide(); } catch { }
         },
-        /* 桌面/清除/侧滑退出：回桌面 */
         onGoHome({ clearAll }) {
           if (clearAll) killAllBackground();
-          // 恢复进入多任务时淡出的桌面
           homeView.style.transition = 'opacity .22s ease';
           homeView.style.opacity = '1';
           setTimeout(() => {
@@ -3646,19 +3721,13 @@
           try { WujiTheme.post('app-exit', {}); } catch { }
           notifyParent('app-close', {});
         },
-        /* 杀后台（卡片上滑 / OOM） */
         onKill(bundle) {
           killBackground(bundle);
         },
-        /* ★ 静默杀：OOM 释放后台时不给任何提示，用户不会察觉
-           （多任务列表里那张卡片会悄悄消失）。 */
         notifyOOM() { },
       });
       window.WujiMultitaskInstance = mt;
 
-      /* ---------- 进入多任务 ----------
-         fromApp != null 时（从应用进入）：先在当前页面淡入白底遮罩+大图标，
-         盖住应用后把应用移到后台，再飞入中间卡片。 */
       async function enterMultitask(fromApp) {
         if (S.power !== 'running' || S.view === 'locked') return;
         if (mt.isOpen) return;
@@ -3667,59 +3736,44 @@
         try { window.PanelSystem?.close?.(); } catch { }
 
         if (fromApp && S.view === 'app' && S.currentBundle) {
-          /* ★ 先把白底遮罩铺满盖住应用（prepareSnapshot），此时应用还在前台；
-             再把它移到后台；最后才 show() 让多任务按"已含该应用"的列表渲染卡片。
-             顺序很关键：否则 renderCards 读到的后台列表不含当前应用，只剩旧卡片。 */
           const fromBundle = S.currentBundle;
           mt.prepareSnapshot(fromBundle);
-          await sleep(180);                       // 白底淡入盖住应用
-          backgroundCurrentApp();                 // 盖住后才移到后台（列表立即含它）
-          appScreen.style.opacity = '';
-          appScreen.style.transition = 'none';
-          await mt.show();                        // 渲染卡片：当前应用为最后一张
+          await sleep(180);
+          backgroundCurrentApp();
+          appScreens.style.opacity = '';
+          appScreens.style.transition = 'none';
+          await mt.show();
           mt.setIndex(Math.max(0, (window.WujiMultitaskInstance?.cardCount || 1) - 1));
         } else {
-          // 桌面进入：桌面图标 fade 出，卡片 fade 入
           homeView.style.transition = 'opacity .2s ease';
           homeView.style.opacity = '0';
           await mt.show();
         }
         setView('multitask');
         osEl.dataset.statusbar = 'light-gradient';
-        // 阶段2：遮罩缩小飞入中间卡片
         if (fromApp) mt.flyToCard();
         setTimeout(() => { animatingGuard = false; }, 500);
       }
 
-      /* ---------- 侧滑回调 ---------- */
       let animatingGuard = false;
 
-      /* canStart：锁屏/密码、下拉面板、应用根路由禁用 等统一拦截 */
       function canStartEdge(x, y, side) {
         if (S.power !== 'running' || S.view === 'locked' || S.screenOff) return false;
-        /* ★ 应用级 overlay（来电、倒计时等）打开时：彻底禁用侧滑手势。
-           overlay 只能由应用自己关闭（点击接听/挂断、超时等），
-           侧滑/长按都无法关闭，也不会误操作到底层应用。 */
         if (window.WujiOverlay?.isOpen) return false;
         if (window.PanelSystem?.isOpen) return false;
         const rect = osEl.getBoundingClientRect();
-        // 顶部 30px 是通知/控制中心下拉区，不触发侧滑
         if (y - rect.top < 30) return false;
 
-        if (mt.isOpen || S.view === 'multitask') return true; // 多任务内始终可侧滑退出
+        if (mt.isOpen || S.view === 'multitask') return true;
         if (S.view === 'app') {
-          // ★ 3D 游戏类应用通过 disablebackgesture 全局禁用侧滑返回
           const app = S.currentBundle ? WujiApps.get(S.currentBundle) : null;
           if (app?.disablebackgesture) return false;
           return true;
         }
-        // 桌面：桌面横滑切页仍有效，侧滑进入多任务
         return true;
       }
 
       function modeForSide(side) {
-        // 桌面：≡（进入多任务）；应用内：< 或 >（长按变 ≡ 进入多任务）；
-        // 多任务：< 或 >（多久都是箭头，侧滑退出多任务回桌面）
         if (S.view === 'home') return 'home';
         return 'back';
       }
@@ -3729,25 +3783,17 @@
         threshold: () => Math.min(75, Math.max(48, osEl.clientWidth * 0.15)),
         canStart: canStartEdge,
         modeForSide,
-        /* overlay 打开时手势整体禁用（canStartEdge 已拦截），这里再兜一层 */
         allowHold: side => S.view === 'app' && !mt.isOpen && !window.WujiOverlay?.isOpen,
         onCommit(side, mode) {
           if (animatingGuard) return;
-          /* ★ 应用级 overlay（来电/倒计时等）打开时：什么都不做。
-             overlay 只能由应用自己关闭（接听/挂断/超时），
-             侧滑既不关闭 overlay，也不能继续返回或退出应用。 */
           if (window.WujiOverlay?.isOpen) return;
-          /* ★ 弹窗打开时：普通侧滑(back)优先关弹窗；
-             长按切成 ≡(home) 则照常进多任务，不被这里拦截。 */
           if (mode !== 'home' && window.WujiDialog?.isOpen) {
             try { window.WujiDialog.dismissBySwipe(); } catch { }
             return;
           }
           if (mode === 'home') {
-            // 三条横线 → 进入/退出多任务
             if (mt.isOpen || S.view === 'multitask') {
               mt.hide().then(() => {
-                // 恢复桌面（进入时被淡出）
                 homeView.style.transition = 'opacity .22s ease';
                 homeView.style.opacity = '1';
                 setTimeout(() => {
@@ -3761,7 +3807,6 @@
               enterMultitask(S.view === 'app' ? S.currentBundle : null);
             }
           } else {
-            // "<" / ">" → 返回 / 退出应用（主页直接 unmount/后台）
             if (mt.isOpen) {
               mt.hide().then(() => {
                 homeView.style.transition = 'opacity .22s ease';
@@ -3781,14 +3826,9 @@
       });
       window.WujiEdgeGestureInstance = edge;
 
-      /* ---------- 应用返回处理 ----------
-         应用主页（栈深<=1）侧滑：直接退出应用并移到后台（不回上个应用）。
-         有路由栈：pop 页面（销毁页面局部变量）。 */
       function handleAppBack() {
         if (S.view !== 'app') return;
-        /* ★ 有 overlay 时：直接吞掉返回，既不关 overlay 也不关应用 */
         if (window.WujiOverlay?.isOpen) return;
-        /* ★ 有弹窗时，侧滑返回优先关闭弹窗，而不是退出应用/页面 */
         if (window.WujiDialog?.isOpen) {
           try { window.WujiDialog.dismissBySwipe(); } catch { }
           return;
@@ -3801,17 +3841,15 @@
           currentNav.pop();
           return;
         }
-        // 主页：退出应用 → 移到后台（保留 DOM/状态），回桌面
         if (currentBackHandler) {
           try { if (currentBackHandler()) return; } catch { }
         }
-        // 淡出当前应用
         const w = appView.offsetWidth;
-        appScreen.style.transition = 'transform .26s cubic-bezier(.4,0,.6,1)';
-        appScreen.style.transform = `translateX(${sideIsRight() ? w : -w}px)`;
+        appScreens.style.transition = 'transform .26s cubic-bezier(.4,0,.6,1)';
+        appScreens.style.transform = `translateX(${sideIsRight() ? w : -w}px)`;
         setTimeout(() => {
           backgroundCurrentApp();
-          appScreen.style.transform = '';
+          appScreens.style.transform = '';
           setView('home');
           try { WujiTheme.post('app-exit', {}); } catch { }
           notifyParent('app-close', {});

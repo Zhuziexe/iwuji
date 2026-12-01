@@ -261,6 +261,11 @@
     </div>
   `;
 
+  /* ===================== 前后台状态（模块级，供 foreground/background 钩子维护） =====================
+     ★ 不再用 DOM 检测：应用实例常驻 #appScreens，切的是 .is-active 可见性，
+        DOM 结构无法区分前后台。改由系统 foreground()/background() 钩子驱动。 */
+  let foregroundActive = false;
+
   /* ===================== 游戏实例（闭包内自洽，返回 dispose） ===================== */
   function createGame(root, startIdx) {
     /* 原生 420×560：瓦片 T=42 正好整除 420（可见 10 列），画布缓冲即屏幕，1:1 不缩放。
@@ -278,12 +283,9 @@
     const W_P = 26, H_P = 40;
 
     let disposed = false;
+    /* 前后台状态由模块级 foregroundActive 维护（见文件顶部） */
     function isActive() {
-      if (disposed || !root.isConnected) return false;
-      const sr = root.getRootNode();
-      const hostEl = sr && sr.host;               /* 应用挂在 shadow root 里 */
-      return !(hostEl && hostEl.parentElement
-        && hostEl.parentElement.id === 'appScreenFrozen');
+      return !disposed && foregroundActive && root.isConnected;
     }
     const listeners = [];
     const timers = [];
@@ -781,11 +783,13 @@
     on(q('overRetry'), 'click', () => startLevel(curLevel));
 
     startLevel(startIdx);
+    foregroundActive = true;   /* 实例创建即在前台 */
     rafId = requestAnimationFrame(frame);
 
     /* ---- 卸载：所有副作用统一收尾 ---- */
     return () => {
       disposed = true;
+      foregroundActive = false;
       if (rafId) cancelAnimationFrame(rafId);
       rafId = 0;
       listeners.forEach(f => { try { f(); } catch (e) { } });
@@ -803,12 +807,18 @@
     bundlename: BUNDLE,
     name: 'Claude大冒险',
     icon: './assets/claude-mario.svg',
-    version: '1.0.2',
+    version: '1.0.3',
     author: 'wujinb',
     description: '12 关平台跳跃',
     initialRoute: 'home',
     devices: ['iwuji', 'pc'],
     styles: STYLES,
+
+    /* ★ 系统生命周期钩子：驱动 foregroundActive，替代 DOM 检测。
+       background 时主循环跳过更新/绘制、键盘不拦截，省电且不误触。 */
+    foreground() { foregroundActive = true; },
+    background() { foregroundActive = false; },
+    onShutdown() { foregroundActive = false; },
     routes: {
       home: {
         name: 'home',

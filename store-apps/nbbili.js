@@ -102,7 +102,6 @@
         background: var(--wj-bg, #f1f2f3);
       }
 
-      /* ==================== 顶部 ==================== */
       .bli-header {
         flex-shrink: 0;
         padding: 10px 12px 8px;

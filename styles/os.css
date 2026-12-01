@@ -331,14 +331,35 @@ img {
   z-index: 10;
 }
 
-.app-screen-frozen {
+/* ★ #appScreens 同时是「所有应用实例的容器」和「动画/手势目标」：
+   实例永久挂载在此，只切 .is-active 控制可见性，绝不搬移 DOM
+   （搬移会让 iframe 重载、滚动丢失、CSS 重新解析）。 */
+.app-screens {
   position: absolute;
   inset: 0;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: var(--wj-bg);
+  color: var(--wj-text);
+  will-change: transform;
+  transition: none;
+  touch-action: pan-y;
   pointer-events: none;
 }
-.app-screen-frozen[hidden] {
+.app-screens[hidden] {
   display: none !important;
+}
+.wj-app-screen {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+.wj-app-screen.is-active {
+  visibility: visible;
+  pointer-events: auto;
 }
 
 .os:not([data-power="running"]) .view {
@@ -882,17 +903,7 @@ img {
 }
 
 /* ================= 应用页 ================= */
-.app-screen {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  background: var(--wj-bg);
-  color: var(--wj-text);
-  will-change: transform;
-  transition: none;
-  touch-action: pan-y;
-}
+/* 旧的 .app-screen 已合并进 #appScreens（.app-screens），此处仅保留 .app-page */
 
 .app-page {
   box-shadow: -4px 0 17px rgba(0, 0, 0, .08);

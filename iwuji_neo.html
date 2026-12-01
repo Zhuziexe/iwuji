@@ -683,6 +683,14 @@
       } catch { }
     }
 
+    /* 开机键解锁音频：外壳侧最多触发一次，保证开机铃声有声音 */
+    let shellUnlocked = false;
+    function unlockOnPowerKey() {
+      if (shellUnlocked) return;
+      shellUnlocked = true;
+      sendToOS('unlock-audio');
+    }
+
     /* =========================================================
        全屏
        ========================================================= */
@@ -844,6 +852,7 @@
 
       el.addEventListener('pointerdown', e => {
         e.preventDefault();
+        if (shortAction === 'hw:power-short') unlockOnPowerKey();
         try { el.setPointerCapture(e.pointerId); } catch { }
         pressStartAt = Date.now();
         longPressed = false;
@@ -899,6 +908,7 @@
     window.addEventListener('keydown', e => {
       if ((e.ctrlKey || e.metaKey) && e.altKey && e.key.toLowerCase() === 'p') {
         e.preventDefault();
+        unlockOnPowerKey();
         sendToOS('hw:power-short');
       }
     });

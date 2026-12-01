@@ -16,15 +16,16 @@
   z-index: 560;               /* 低于面板(599/600)，高于普通 view */
   pointer-events: none;
   opacity: 0;
-  /* 从边缘沿 X 缩放展开：左侧 transform-origin 在左边 */
-  transform: scaleX(0);
+  /* top 表示手柄「中心」：translateY(-50%) 抵消自身高度，
+     使 JS 里 handle.style.top = 手指Y 时手柄正好垂直居中于手指 */
+  transform: translateY(-50%) scaleX(0);
   transform-origin: left center;
   transition: transform .18s cubic-bezier(.22,.61,.36,1), opacity .16s ease;
   will-change: transform, top;
 }
 .wj-edge-handle.is-show {
   opacity: 1;
-  transform: scaleX(1);
+  transform: translateY(-50%) scaleX(1);
 }
 .wj-edge-handle[data-side="right"] {
   left: auto;

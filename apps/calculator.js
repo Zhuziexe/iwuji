@@ -3,6 +3,7 @@ WujiApps.register({
   name: '计算器',
   icon: './assets/calculator.svg',
   initialRoute: 'calc',
+  version: '1.0.1',
 
   styles: `
     .calc-page {

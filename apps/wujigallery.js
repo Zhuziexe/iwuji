@@ -3,9 +3,8 @@ WujiApps.register({
   name: '应用市场',
   icon: './assets/wujigallery.svg',
   initialRoute: 'home',
-  version: '1.0.4',
+  version: '1.0.6',
   styles: `
-    /* ---------------- 列表页 ---------------- */
     .market-page {
       position: absolute;
       inset: 0;
@@ -18,15 +17,26 @@ WujiApps.register({
     }
 
     .market-list {
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
+      --gap: 14px;
+      --cols: 3;
+
+      display: grid;
+      grid-template-columns:
+        repeat(auto-fill,
+          minmax(
+            max(220px, calc((100% - (var(--cols) - 1) * var(--gap)) / var(--cols))),
+            1fr
+          )
+        );
+      gap: var(--gap);
+      align-content: start;
     }
 
     .market-row {
       display: flex;
       align-items: center;
       gap: 17px;
+      min-width: 0;
       padding: 10px 12px;
       border-radius: 20px;
       background: var(--wj-bg-alt);
@@ -43,10 +53,10 @@ WujiApps.register({
     }
 
     .market-row__icon {
-      width: 73px;
-      height: 73px;
-      flex: 0 0 73px;
-      border-radius: 17px;
+      width: 64px;
+      height: 64px;
+      flex: 0 0 64px;
+      border-radius: 14px;
       overflow: hidden;
       background: var(--wj-bg-alt);
       display: flex;
@@ -62,7 +72,7 @@ WujiApps.register({
 
     .market-row__name {
       flex: 1 1 auto;
-      font-size: var(--wj-fs-md);
+      font-size: var(--wj-fs-sm);
       color: var(--wj-text);
       font-weight: 500;
       min-width: 0;
@@ -239,6 +249,108 @@ WujiApps.register({
       height: 100%;
       letter-spacing: .3px;
     }
+
+    .market-splash {
+      position: absolute;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      background: #fff;
+      overflow: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .market-splash.is-leaving {
+      animation: marketSplashOut .24s ease both;
+      pointer-events: none;
+    }
+
+    .market-splash__skip {
+      position: absolute;
+      top: calc(14px + var(--statusbar-h));
+      right: 16px;
+      z-index: 2;
+      padding: 8px 20px;
+      border: 0;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, .06);
+      color: var(--wj-text);
+      font: inherit;
+      font-size: var(--wj-fs-md);
+      letter-spacing: .3px;
+      cursor: pointer;
+    }
+    .market-splash__skip:active { background: rgba(0, 0, 0, .14); }
+
+    .market-splash__hero {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: calc(50px + var(--statusbar-h)) 24px 24px;
+      background: #fff;
+      cursor: pointer;
+    }
+    .market-splash__ad {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    /* 底部品牌区：白色，与图片区用分割线分开 */
+    .market-splash__bottom {
+      flex: 0 0 auto;
+      background: #fff;
+      border-top: .5px solid var(--wj-border);
+      padding: 12px 14px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .market-splash__brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+    .market-splash__brand-icon {
+      width: 50px;
+      height: 50px;
+      flex: 0 0 50px;
+      border-radius: 11px;
+      overflow: hidden;
+      background: var(--wj-bg-alt);
+    }
+    .market-splash__brand-icon img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .market-splash__brand-text {
+      min-width: 0;
+    }
+    .market-splash__brand-name {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--wj-text);
+      letter-spacing: .3px;
+    }
+    .market-splash__brand-sub {
+      font-size: 20px;
+      color: var(--wj-text);
+    }
+    .market-splash__slogan {
+      font-size: 28px;
+      color: var(--wj-text);
+      white-space: nowrap;
+    }
+
+    @keyframes marketSplashOut { from { opacity: 1; } to { opacity: 0; } }
   `,
 
   routes: {
@@ -257,7 +369,6 @@ WujiApps.register({
       mount(root, ctx) {
         const listEl = root.querySelector('#marketList');
 
-        /* ---------- 设备标签（devices: ['iwuji','pc']，兼容旧 platforms） ---------- */
         const deviceLabel = list => {
           const D = window.WujiDevices;
           const d = D?.normalizeDevices
@@ -267,7 +378,6 @@ WujiApps.register({
           return d.map(x => D ? D.label(x) : x).join('/');
         };
 
-        /* ---------- 静默回填：把市场里的 devices 写回已安装记录 ---------- */
         const syncInstalledDevices = (marketApps) => {
           const list = Store.get('installedApps', []);
           if (!Array.isArray(list) || !list.length) return 0;
@@ -279,17 +389,14 @@ WujiApps.register({
 
           for (const rec of list) {
             const m = byBundle.get(rec.bundle);
-            if (!m) continue;                    /* 市场里没有这个应用，不动 */
+            if (!m) continue;
 
-            /* ★ 市场条目没有 devices → 视为「全设备」。
-               此时旧记录里的设备限制必须清掉，否则应用被永久锁死在原设备上
-               （典型：开发者给应用加了 PC 支持，但老安装记录还写着仅 iwuji）。 */
-            const md = pick(m);                  /* null 表示不限设备 */
+            const md = pick(m);
             const rd = pick(rec);
 
             const same = md
               ? (Array.isArray(rd) && rd.length === md.length && rd.every((d, i) => d === md[i]))
-              : !rd;                             /* md 为 null 时，rd 也应为 null 才算一致 */
+              : !rd;
 
             if (!same) {
               if (md) rec.devices = md.slice();
@@ -297,7 +404,6 @@ WujiApps.register({
                 delete rec.devices;
                 if (Object.prototype.hasOwnProperty.call(rec, 'platforms')) delete rec.platforms;
               }
-              /* 清掉残留的旧字段 */
               if (Object.prototype.hasOwnProperty.call(rec, 'platforms')) delete rec.platforms;
               changed++;
             }
@@ -305,9 +411,6 @@ WujiApps.register({
 
           if (changed) {
             Store.set('installedApps', list);
-
-            /* 内存注册表同步下线不适用本设备的应用
-               （避免刷新前依然可见 / 可尝试打开） */
             for (const rec of list) {
               if (!rec.devices) continue;
               if (WujiApps.deviceAllowed(rec)) continue;
@@ -318,13 +421,10 @@ WujiApps.register({
           }
           return changed;
         };
-
-        /* ---------- 判断单个应用状态 ---------- */
         const getAppState = (app) => {
           const platformApplicable = WujiApps.deviceAllowed(app);
 
           const rec = WujiAppInstaller.get(app.bundle);
-          /* 记录层设备不适用 → 视为"当前设备不可用"（含旧数据未回填时的二次校验） */
           const recordApplicable = rec
             ? WujiApps.deviceAllowed(rec)
             : platformApplicable;
@@ -358,7 +458,6 @@ WujiApps.register({
           };
         };
 
-        /* ---------- 渲染列表 ---------- */
         const renderList = (apps) => {
           if (!apps || !apps.length) {
             listEl.className = 'market-empty';
@@ -377,14 +476,14 @@ WujiApps.register({
           listEl.innerHTML = `
             <div class="market-list">
               ${withState.map(({ app, state }) => {
-                let badge = '';
-                if (!state.platformApplicable) {
-                  badge = `<span class="market-row__badge--na">仅${deviceLabel(app.devices || app.platforms)}</span>`;
-                } else if (state.hasUpdate) {
-                  badge = '<span class="market-row__badge--update">更新</span>';
-                }
+            let badge = '';
+            if (!state.platformApplicable) {
+              badge = `<span class="market-row__badge--na">仅${deviceLabel(app.devices || app.platforms)}</span>`;
+            } else if (state.hasUpdate) {
+              badge = '<span class="market-row__badge--update">更新</span>';
+            }
 
-                return `
+            return `
                 <div class="market-row ${state.platformApplicable ? '' : 'is-na'}"
                      data-bundle="${escapeHtml(app.bundle)}">
                   <div class="market-row__icon">
@@ -394,7 +493,7 @@ WujiApps.register({
                   ${badge}
                 </div>
               `;
-              }).join('')}
+          }).join('')}
             </div>
             <div class="market-end">没有更多了</div>
           `;
@@ -409,9 +508,57 @@ WujiApps.register({
           });
         };
 
-        /* ---------- 异步加载目录 ---------- */
         let apps = [];
         let disposed = false;
+        let splashEl = null;
+        let splashDismissed = false;
+
+        const dismissSplash = () => {
+          if (!splashEl || splashDismissed) return;
+          splashDismissed = true;
+          const el = splashEl;
+          splashEl = null;
+          el.classList.add('is-leaving');
+          setTimeout(() => el.remove(), 240);
+        };
+
+        const showSplash = () => {
+          if (splashEl || splashDismissed || !root.isConnected) return;
+
+          const el = document.createElement('div');
+          el.className = 'market-splash';
+          el.innerHTML = `
+    <button class="market-splash__skip" type="button">跳过</button>
+    <div class="market-splash__hero">
+      <img class="market-splash__ad"
+           src="./assets/com.wujios.wujigallery/ad.webp" alt="">
+    </div>
+    <div class="market-splash__bottom">
+      <div class="market-splash__brand">
+        <div class="market-splash__brand-icon">
+          <img src="./assets/wujigallery.svg" alt="">
+        </div>
+        <div class="market-splash__brand-text">
+          <div class="market-splash__brand-name">应用市场</div>
+          <div class="market-splash__brand-sub">WujiGallery</div>
+        </div>
+      </div>
+      <div class="market-splash__slogan">发现好应用</div>
+    </div>
+  `;
+
+          el.querySelector('.market-splash__skip').addEventListener('click', (e) => {
+            e.stopPropagation();
+            dismissSplash();
+          });
+
+          el.querySelector('.market-splash__hero').addEventListener('click', () => {
+            dismissSplash();
+          });
+
+          root.appendChild(el);
+          splashEl = el;
+        };
 
         async function loadApps() {
           listEl.className = 'market-empty';
@@ -439,18 +586,17 @@ WujiApps.register({
             return;
           }
 
-          /* ★ 市场元数据到位 → 先把旧安装记录的 devices 补齐 */
           const fixed = syncInstalledDevices(apps);
           if (fixed) {
             console.log(`[market] 已回填 ${fixed} 条安装记录的 devices`);
           }
-
           renderList(apps);
         }
-
+        if(WujiDevices.currentDevice() === 'iwuji') {
+          showSplash();
+        }
         loadApps();
 
-        /* ---------- 安装 / 卸载后实时刷新 ---------- */
         const off = WujiApps.on(evt => {
           if (evt.type !== 'registered' && evt.type !== 'unregistered') return;
           if (!root.isConnected) {
@@ -464,6 +610,10 @@ WujiApps.register({
         return () => {
           disposed = true;
           off();
+          if (splashEl) {
+            splashEl.remove();
+            splashEl = null;
+          }
         };
       },
     },
@@ -477,7 +627,6 @@ WujiApps.register({
           return `<div class="market-page"><div class="market-empty">应用不存在</div></div>`;
         }
 
-        /* ★ 支持设备：devices 缺失/空 → 全设备（兼容旧 platforms） */
         const D = window.WujiDevices;
         const deviceIds = D?.normalizeDevices?.(app)
           || (Array.isArray(app.devices) && app.devices.length ? app.devices : null);
@@ -546,8 +695,6 @@ WujiApps.register({
 
         const refreshBtn = () => {
           if (busy) return;
-
-          /* ---------- 状态 0：设备不适用（最重要） ---------- */
           if (!WujiApps.deviceAllowed(app)) {
             label.textContent = `不适用于本设备（仅${deviceLabel(app.devices || app.platforms)}）`;
             btn.disabled = true;
@@ -578,7 +725,6 @@ WujiApps.register({
             return;
           }
 
-          /* ---------- 状态 1：记录层设备不适用 ---------- */
           if (rec && !WujiApps.deviceAllowed(rec)) {
             label.textContent = `已安装在其它设备（仅${deviceLabel(rec.devices || rec.platforms)}）`;
             btn.disabled = true;
@@ -587,7 +733,6 @@ WujiApps.register({
             return;
           }
 
-          /* ---------- 状态 2：本地最新 ---------- */
           let cmp = 0;
           if (currentVersion && targetVersion) {
             try {
@@ -605,7 +750,6 @@ WujiApps.register({
             return;
           }
 
-          /* ---------- 状态 3：可更新 ---------- */
           label.textContent = '更新';
           btn.disabled = false;
           btn.classList.remove('is-progress');
@@ -659,13 +803,9 @@ WujiApps.register({
                 author: app.author,
                 description: app.description,
                 src: app.src,
-                /* ★ 关键：把市场元数据里的 devices 传下去（兼容旧 platforms） */
                 devices: window.WujiDevices?.normalizeDevices?.(app)
                   || (Array.isArray(app.devices) && app.devices.length
                     ? app.devices.slice() : undefined),
-                /* ★ 同时把 fileTypes 传下去：否则应用未打开时 meta 里没有它，
-                   WujiFileOpener 识别不到该应用能打开文件
-                   （表现为「必须先打开一次应用才能作为文件接收器」）。 */
                 fileTypes: Array.isArray(app.fileTypes) && app.fileTypes.length
                   ? app.fileTypes.slice() : undefined,
               }),
