@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="styles/components.css">
   <link rel="stylesheet" href="styles/dialog.css">
   <script>window.__OPENWUJI_PLATFORM = 'zhuzios';</script>
+  <script src="https://unpkg.com/js-md5@0.9.2/build/md5.min.js"></script>
   <style>
     :root {
       --statusbar-h: 0px;
@@ -2172,7 +2173,7 @@
               try { window.WujiDialog.dismissBySwipe(win.bundle); } catch { }
               return;
             }
-            if (win.instance.nav.depth > 1) win.instance.nav.pop();
+            if (win.instance.nav.depth > 1) win.instance.nav.back();
           });
           const offNav = win.instance.nav.onChange(() => {
             backBtn.style.display = win.instance.nav.depth > 1 ? '' : 'none';
@@ -2338,7 +2339,7 @@
               e.preventDefault();
               return;
             }
-            if (nav.depth > 1) { nav.pop(); e.preventDefault(); }
+            if (nav.depth > 1) { nav.back(); e.preventDefault(); }
           }
           window.addEventListener('keydown', onKey);
 

@@ -3835,10 +3835,12 @@
         }
         if (currentNav && currentNav.depth > 1) {
           const item = currentNav.current;
+          /* ★ 先问页面能不能拦截（route.onBack）；
+             返回 false 表示页面自己处理了（如退出沉浸模式），不 pop */
+          if (currentNav.back() === false) return;
           if (item) {
             try { window.WujiLife?.popPage?.(S.currentBundle, item.route?.name || String(item)); } catch { }
           }
-          currentNav.pop();
           return;
         }
         if (currentBackHandler) {

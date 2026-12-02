@@ -12,12 +12,63 @@
       ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   }
 
+  /* 探测「歧义容器」（webm/mp4/ogg）到底装的是音频还是视频。
+     判据：能读到时长的同时 videoWidth > 0 → 有视频轨 → 视频。
+     读不到元数据就当音频（<audio> 兜底还能播）。 */
+  function detectMediaKind(blob) {
+    return new Promise(resolve => {
+      let url = null;
+      let done = false;
+
+      const finish = (kind) => {
+        if (done) return;
+        done = true;
+        try {
+          v.removeAttribute('src');
+          v.load();
+        } catch { }
+        if (url) { URL.revokeObjectURL(url); url = null; }
+        resolve(kind);
+      };
+
+      const v = document.createElement('video');
+      v.preload = 'metadata';
+      v.muted = true;
+      v.playsInline = true;
+      v.setAttribute('playsinline', '');
+
+      const to = setTimeout(() => finish('audio'), 4000);
+
+      v.addEventListener('loadedmetadata', () => {
+        clearTimeout(to);
+        /* 有些音频容器也会报一个很小的 videoWidth（封面图），
+           用 >= 2 且有时长来过滤 */
+        const hasVideo = v.videoWidth > 1 && v.videoHeight > 1;
+        finish(hasVideo ? 'video' : 'audio');
+      }, { once: true });
+
+      v.addEventListener('error', () => {
+        clearTimeout(to);
+        finish('audio');
+      }, { once: true });
+
+      try {
+        url = URL.createObjectURL(blob);
+        v.src = url;
+        v.load();
+      } catch {
+        clearTimeout(to);
+        finish('audio');
+      }
+    });
+  }
+
   WujiApps.register({
     bundlename: BUNDLE,
     name: '文件预览',
     icon: './assets/filepreview.svg',
     initialRoute: 'main',
-    version: '1.0.0',
+    version: '1.1.0',
     hidden: true,
 
     fileTypes: [
@@ -228,7 +279,16 @@
               return;
             }
 
-            const kind = WujiFileSystem.kindOf(file.name);
+            let kind = WujiFileSystem.kindOf(file.name);
+
+            /* ---------- 容器歧义探测 ----------
+               webm / mp4 / ogg 既可能是音频也可能是视频，后缀分不出。
+               用临时 <video> 读元数据：videoWidth > 0 且有视频轨 → 视频，
+               否则当音频。探测完立刻释放，不占资源。 */
+            if (kind === 'media') {
+              kind = await detectMediaKind(blob);
+              if (myToken !== loadToken || disposed) return;
+            }
 
             /* ---------- 图片 ---------- */
             if (kind === 'image') {

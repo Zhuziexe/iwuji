@@ -19,6 +19,50 @@
     return isPC() && !isTouchModeOn();
   }
 
+  /* 探测「歧义容器」（webm/mp4/ogg）装的是音频还是视频：
+     videoWidth > 1 视为有视频轨。读不到就当音频。 */
+  function detectMediaKind(blob) {
+    return new Promise(resolve => {
+      let url = null;
+      let done = false;
+
+      const finish = (kind) => {
+        if (done) return;
+        done = true;
+        try { v.removeAttribute('src'); v.load(); } catch { }
+        if (url) { URL.revokeObjectURL(url); url = null; }
+        resolve(kind);
+      };
+
+      const v = document.createElement('video');
+      v.preload = 'metadata';
+      v.muted = true;
+      v.playsInline = true;
+      v.setAttribute('playsinline', '');
+
+      const to = setTimeout(() => finish('audio'), 4000);
+
+      v.addEventListener('loadedmetadata', () => {
+        clearTimeout(to);
+        finish(v.videoWidth > 1 && v.videoHeight > 1 ? 'video' : 'audio');
+      }, { once: true });
+
+      v.addEventListener('error', () => {
+        clearTimeout(to);
+        finish('audio');
+      }, { once: true });
+
+      try {
+        url = URL.createObjectURL(blob);
+        v.src = url;
+        v.load();
+      } catch {
+        clearTimeout(to);
+        finish('audio');
+      }
+    });
+  }
+
   /* ---------- 工具 ---------- */
   function fmtSize(bytes) {
     if (bytes < 1024) return bytes + ' B';
@@ -50,6 +94,13 @@
   const ICON_FOLDER_DOCUMENTS = svgFolder('#9E9E9E',
     '<rect x="10" y="13" width="10" height="1.6" rx="0.8" fill="white"/><rect x="10" y="17" width="10" height="1.6" rx="0.8" fill="white"/><rect x="10" y="21" width="7" height="1.6" rx="0.8" fill="white"/><rect x="21" y="13" width="3" height="9" rx="0.8" fill="white" opacity="0.85"/>');
 
+  /* Sounds：粉色文件夹 + 白色音符（复用音频文件图标的音符，保证视觉一致） */
+  const ICON_FOLDER_SOUNDS = svgFolder('#FF6FAE',
+    '<ellipse cx="12.6" cy="21" rx="2" ry="1.5" fill="white"/>' +
+    '<ellipse cx="19.6" cy="19" rx="2" ry="1.5" fill="white"/>' +
+    '<path d="M14.4 21 V13 M21.4 19 V11" stroke="white" stroke-width="1.2"/>' +
+    '<path d="M14.4 13 L21.4 11 L21.4 13 L14.4 15 Z" fill="white"/>');
+
   /* ---------- 文件图标 ---------- */
   const ICON_FILE_IMAGE = svgFile('#B3E5FC', '#81D4FA',
     '<rect x="9" y="12" width="14" height="12" rx="1.5" fill="white" opacity="0.9"/><path d="M10 22 L13 17 L15 19 L18 15 L22 22 Z" fill="#1976D2"/><circle cx="20" cy="15" r="1.2" fill="#1976D2"/>');
@@ -69,6 +120,10 @@
   const ICON_FILE_SHEET = svgFile('#81C784', '#66BB6A',
     '<path d="M12 13 L20 22 M20 13 L12 22" stroke="white" stroke-width="2" stroke-linecap="round" fill="none"/>');
 
+  /* 音视频通用容器（webm/mp4/ogg）：中性媒体图标 */
+  const ICON_FILE_MEDIA = svgFile('#9C8CF0', '#8B7AE8',
+    '<rect x="9" y="13" width="14" height="10" rx="1.5" fill="white" opacity="0.9"/><path d="M14 15.5 L19 18 L14 20.5 Z" fill="#5E4BC4"/><circle cx="12" cy="18" r="1" fill="#5E4BC4"/>');
+
   const ICON_FILE_UNKNOWN = svgFile('#B0B0B0', '#9F9F9F',
     '<path d="M12.5 13 Q12.5 11 16 11 Q19.5 11 19.5 14 Q19.5 16 16 17.5 L16 19" stroke="white" stroke-width="1.8" stroke-linecap="round" fill="none"/><circle cx="16" cy="22" r="1" fill="white"/>');
 
@@ -83,6 +138,9 @@
       case 'image': return ICON_FILE_IMAGE;
       case 'video': return ICON_FILE_VIDEO;
       case 'audio': return ICON_FILE_AUDIO;
+      /* 容器（webm/mp4/ogg）是音是视要读内容才知道，
+         列表里不探测（会变慢），给个中性媒体图标 */
+      case 'media': return ICON_FILE_MEDIA;
       case 'text': return ICON_FILE_TEXT;
       case 'doc': return ICON_FILE_DOC;
       case 'xls': return ICON_FILE_SHEET;
@@ -95,6 +153,7 @@
     if (name === 'Pictures') return ICON_FOLDER_PICTURES;
     if (name === 'Documents') return ICON_FOLDER_DOCUMENTS;
     if (name === 'Downloads') return ICON_FOLDER_DOWNLOADS;
+    if (name === 'Sounds') return ICON_FOLDER_SOUNDS;
     return ICON_FOLDER;
   }
 
@@ -162,7 +221,7 @@
     name: '文件管理',
     icon: './assets/files.svg',
     initialRoute: 'home',
-    version: '1.4.0',
+    version: '1.5.0',
 
     styles: `
       .fm-page {
@@ -704,7 +763,12 @@
               return;
             }
 
-            const kind = WujiFileSystem.kindOf(name);
+            let kind = WujiFileSystem.kindOf(name);
+
+            /* 容器的音频/视频歧义交给内容探测 */
+            if (kind === 'media') {
+              kind = await detectMediaKind(file);
+            }
 
             if (kind === 'image') {
               objectURL = URL.createObjectURL(file);

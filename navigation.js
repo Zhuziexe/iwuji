@@ -299,6 +299,49 @@ window.WujiNavigation = class WujiNavigation {
   }
 
   /* ---------------------------------------------------------
+     back(result)
+     返回手势/返回键的统一入口。
+
+     优先询问当前页面的 route.onBack(data, result)：
+       - 未声明 onBack      → 直接返回上一级
+       - 返回 false         → 不动作（页面自己处理了，比如退出沉浸模式）
+       - 返回 true/undefined → 返回上一级
+       - 抛错               → 当作没处理，照常返回上一级
+
+     onBack 里的 this 指向 nav 实例，方便页面主动 push/pop。
+     --------------------------------------------------------- */
+  back(result) {
+    if (this.stack.length <= 1) {
+      /* 根页面也允许拦截（用于「再按一次退出」这类场景） */
+      const root = this.stack[this.stack.length - 1];
+      if (root && root.route && typeof root.route.onBack === 'function') {
+        try {
+          return root.route.onBack.call(this, root.data, result) !== false;
+        } catch (e) {
+          console.error('[WujiNavigation] onBack', e);
+          return true;
+        }
+      }
+      return false;
+    }
+
+    const cur = this.stack[this.stack.length - 1];
+    if (cur && cur.route && typeof cur.route.onBack === 'function') {
+      let ret;
+      try {
+        ret = cur.route.onBack.call(this, cur.data, result);
+      } catch (e) {
+        console.error('[WujiNavigation] onBack', e);
+        ret = true;
+      }
+      /* 明确返回 false → 这次返回被页面吃掉 */
+      if (ret === false) return false;
+    }
+
+    return this.pop(result);
+  }
+
+  /* ---------------------------------------------------------
      pop(result)
      result 会通过 push 时传入的 onResult 回传给调用方
      --------------------------------------------------------- */

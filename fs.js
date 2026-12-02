@@ -5,7 +5,7 @@
    ========================================================= */
 window.WujiFileSystem = (() => {
   const ROOT = 'files';
-  const INITIAL_DIRS = ['Pictures', 'Documents', 'Downloads'];
+  const INITIAL_DIRS = ['Pictures', 'Documents', 'Downloads', 'Sounds'];
   /* ---------- Worker 通道 ---------- */
   let fsWorker = null;
   let fsWorkerBroken = false;
@@ -54,10 +54,23 @@ window.WujiFileSystem = (() => {
   /* ---------- 能力检测 ---------- */
   const supported = !!(navigator.storage && navigator.storage.getDirectory);
 
+  /* 扩展名 → 种类。只按后缀判断，不看路径也不看内容。
+
+     注意：webm / mp4 / ogg 既是视频容器也是音频容器，
+     光看后缀无法区分。这类「有歧义」的扩展名归到 media，
+     由调用方（文件管理器、预览器）用真实内容判断：
+       - 用 <video> 能否拿到 videoWidth > 0 → 视频
+       - 否则用 <audio> 能播 → 音频
+     具体实现在 file-opener / filepreview 里。 */
+
   const EXT_KIND = {
     image: ['jpg','jpeg','png','gif','webp','svg','bmp','ico','heic','avif','tif','tiff'],
-    video: ['mp4','webm','mov','avi','mkv','m4v','flv','wmv','3gp','mpeg','mpg'],
-    audio: ['mp3','wav','ogg','flac','m4a','aac','opus','wma','amr','aiff','ape'],
+    /* 纯视频容器 */
+    video: ['mov','avi','mkv','m4v','flv','wmv','3gp','mpeg','mpg','ogv'],
+    /* 纯音频格式 */
+    audio: ['mp3','wav','flac','m4a','aac','opus','wma','amr','aiff','ape'],
+    /* 音视频都可能（容器）→ 需要内容探测 */
+    media: ['webm','mp4','ogg'],
     text:  ['txt','md','markdown','csv','tsv','json','xml','html','htm','css',
             'js','mjs','ts','jsx','tsx','yml','yaml','ini','toml','log',
             'sh','bat','ps1','py','rb','go','rs','java','c','h','cpp','hpp',
@@ -70,6 +83,7 @@ window.WujiFileSystem = (() => {
     const dot = name.lastIndexOf('.');
     if (dot < 0) return 'file';
     const ext = name.slice(dot + 1).toLowerCase();
+
     for (const kind of Object.keys(EXT_KIND)) {
       if (EXT_KIND[kind].includes(ext)) return kind;
     }
@@ -180,6 +194,54 @@ window.WujiFileSystem = (() => {
       const finalName = await uniqueName(dir, name, true);
       await dir.getDirectoryHandle(finalName, { create: true });
       return finalName;
+    },
+
+    /* ---------- 流式写入 ----------
+       给录像这类「边录边写」用的：整个文件不进内存，分块直接落盘。
+       返回 { name, writable, write, close, abort }，调用方负责按顺序写。
+       浏览器的 createWritable 是顺序流，必须一次 write 追一块。 */
+    async openWriter(parentPath, name, opts = {}) {
+      const dir = await getDir(parentPath);
+      const overwrite = !!opts.overwrite;
+
+      let targetName = name;
+      if (!overwrite) {
+        try { targetName = await uniqueName(dir, name, false); }
+        catch { targetName = name; }
+      }
+
+      const fh = await dir.getFileHandle(targetName, { create: true });
+      if (typeof fh.createWritable !== 'function') {
+        try { await dir.removeEntry(targetName); } catch { }
+        throw new Error('当前浏览器不支持流式写入');
+      }
+
+      const writable = await fh.createWritable();
+      let closed = false;
+
+      return {
+        name: targetName,
+
+        async write(chunk) {
+          if (closed) throw new Error('写入已关闭');
+          await writable.write(chunk);
+        },
+
+        async close() {
+          if (closed) return null;
+          closed = true;
+          await writable.close();
+          const saved = await fh.getFile();
+          return { name: targetName, size: saved.size, mtime: saved.lastModified };
+        },
+
+        async abort() {
+          if (closed) return;
+          closed = true;
+          try { await writable.abort(); } catch { }
+          try { await dir.removeEntry(targetName); } catch { }
+        },
+      };
     },
 
     async add(parentPath, file, opts = {}) {
