@@ -352,8 +352,8 @@
         flex: 0 0 auto;
         width: 48px; height: 48px;
         border-radius: 12px;
-        background: #FFF4E0;
-        color: #FFB800;
+        background: #ffc9c9;
+        color: #fc3030;
         display: flex; align-items: center; justify-content: center;
       }
       .rec-item__icon svg { width: 26px; height: 26px; display: block; }
