@@ -1,6 +1,6 @@
 {
-  "version": 27,
-  "updatedAt": "2026-12-01",
+  "version": 28,
+  "updatedAt": "2026-12-03",
   "apps": [
     { "bundle": "com.wujios.calendar", "name": "日历", "icon": "./assets/calendar.svg", "version": "1.0.2", "author": "Wuji", "description": "日历官方正版", "longdescription": "WujiOS系统日历", "src": "./store-apps/calendar.js" },
     { "bundle": "com.wujinb.wmall", "name": "吴际商城", "icon": "./assets/wmall.svg", "version": "1.1.3", "author": "Wuji", "description": "吴际商城官方正版", "longdescription": "吴际商城，购买 iWuji 系列产品。", "src": "./store-apps/wmall.js" },
@@ -34,6 +34,7 @@
     { "bundle": "com.wujinb.wujipoe", "name": "吴际诗词", "icon": "./assets/wujipoe.svg", "version": "1.0.3", "author": "Wuji", "description": "吴际诗词官方正版", "longdescription": "吴际诗词，搜索诗词", "src": "./store-apps/wujipoe.js" },
     { "bundle": "com.zhuzi.canvas", "name": "竹子画板", "icon": "./assets/canvas.jpg", "version": "1.3.2", "author": "Zhuzi", "description": "一个只属于你的画板", "longdescription": "一个只属于你的画板。多个画布任意新建、重命名与删除，支持画笔、橡皮、填充、粗细与容积调节，一键导出到图库。", "src": "./store-apps/canvas.js" },
     { "bundle": "com.bieren.biebiemaze", "name": "别别迷宫", "icon": "./assets/biebiemaze.svg", "version": "1.0.8", "author": "Wuji", "description": "10 关迷宫大冒险", "longdescription": "用 Canvas 绘制的 10 关迷宫：第 1 关超简单，4 岁小孩也会玩；第 10 关 20 岁都要琢磨挺久。下方四个箭头按钮移动，可拖动迷宫、缩放，点「我的位置」一键回到自己身边。", "src": "./store-apps/biebiemaze.js", "devices": ["iwuji", "pc"] },
-    { "bundle": "com.yangmei.emulator", "name": "Yangmei Emulator", "icon": "./assets/yangmei-emulator.svg", "version": "1.0.4", "author": "Yangmei", "description": "在电脑里跑一台 iWuji", "longdescription": "仅电脑端。3:4 机身壳里用 iframe 套 wujios.html，带电源/音量硬件键，按电源键开机解锁并有开机铃声。", "src": "./store-apps/yangmei-emulator.js", "devices": ["pc"] }
+    { "bundle": "com.yangmei.emulator", "name": "Yangmei Emulator", "icon": "./assets/yangmei-emulator.svg", "version": "1.0.4", "author": "Yangmei", "description": "在电脑里跑一台 iWuji", "longdescription": "仅电脑端。3:4 机身壳里用 iframe 套 wujios.html，带电源/音量硬件键，按电源键开机解锁并有开机铃声。", "src": "./store-apps/yangmei-emulator.js", "devices": ["pc"] },
+    { "bundle": "com.zhuzi.pelicanbike", "name": "鹈鹕骑自行车", "icon": "./assets/pelican-bike.svg", "version": "1.0.0", "author": "Zhuzi", "description": "鹈鹕骑自行车", "longdescription": "仅电脑端。全屏加载 3D 鹈鹕骑行。", "src": "./store-apps/pelican-bike.js", "devices": ["pc"] }
   ]
 }
