@@ -29,7 +29,7 @@
   function isEnabled() {
     try {
       if (window.WujiControlCenter?.getToggle) return !!WujiControlCenter.getToggle('orangeshare');
-      return !!Store.get('wujios.orangeshare', false);
+      return Store.get('wujios.orangeshare', true) !== false;
     } catch { return false; }
   }
 
@@ -118,8 +118,15 @@
       const safe = String(name || '收到的文件').replace(/[\\/:*?"<>|]/g, '_');
       const fileName = `${Date.now()}_${safe}`;
       const file = new File([blob], fileName, { type: blob.type });
-      await WujiFileSystem.add(['Pictures'], file, { name: fileName });
-      try { window.dispatchEvent(new CustomEvent('wuji:photos-changed')); } catch { }
+      /* 图片存 Pictures，其它文件存 ChengziShare/（不存在则创建） */
+      const isImage = /^image\//i.test(blob.type) || /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(safe);
+      if (isImage) {
+        await WujiFileSystem.add(['Pictures'], file, { name: fileName });
+        try { window.dispatchEvent(new CustomEvent('wuji:photos-changed')); } catch { }
+      } else {
+        try { await WujiFileSystem.mkdir([], 'ChengziShare'); } catch { }
+        await WujiFileSystem.add(['ChengziShare'], file, { name: fileName });
+      }
       toast(`已收到：${safe}`);
     } catch (e) {
       console.error('[share] receive', e);

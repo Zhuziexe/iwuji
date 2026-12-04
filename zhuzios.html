@@ -2790,10 +2790,10 @@
           briValEl.textContent = bri;
 
           toggleEls.forEach(btn => {
-            btn.classList.toggle(
-              'is-on',
-              !!Store.get('wujios.' + btn.dataset.key, false)
-            );
+            const k = btn.dataset.key;
+            /* 橙子分享默认开启 */
+            const def = (k === 'orangeshare') ? true : false;
+            btn.classList.toggle('is-on', Store.get('wujios.' + k, def) !== false);
           });
         }
 

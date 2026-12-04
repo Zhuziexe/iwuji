@@ -241,7 +241,7 @@
 
       .fm-path {
         flex: 0 0 auto;
-        padding: 10px 16px;
+        padding: 10px 8px;
         display: flex; align-items: center; gap: 4px;
         font-size: var(--wj-fs-md);
         border-bottom: 1px solid #e6e9ef;
@@ -270,7 +270,7 @@
       .fm-toolbar {
         flex: 0 0 auto;
         display: flex; gap: 8px;
-        padding: 10px 16px;
+        padding: 10px 8px;
         border-bottom: 1px solid #e6e9ef;
       }
       .fm-btn {
@@ -299,7 +299,7 @@
       /* ---------- 文件列表 ---------- */
       .fm-list {
         flex: 1 1 auto; min-height: 0;
-        overflow-y: auto; padding: 8px 16px 16px;
+        overflow-y: auto; padding: 8px 8px 16px;
         -webkit-overflow-scrolling: touch;
       }
       .fm-empty {
@@ -310,9 +310,9 @@
 
       .fm-row {
         display: grid;
-        grid-template-columns: 48px minmax(0,1fr) 60px auto;
+        grid-template-columns: 48px minmax(0,1fr) 60px auto auto;
         align-items: center; gap: 8px;
-        padding: 6px 12px; border-radius: 8px;
+        padding: 6px 8px; border-radius: 8px;
         font-size: var(--wj-fs-md);
         cursor: pointer;
         -webkit-tap-highlight-color: transparent;
@@ -347,8 +347,12 @@
       }
 
       /* 行内操作按钮组：桌面(宽屏)显示，移动端隐藏改用长按菜单 */
-      .fm-row__acts { display: flex; gap: 6px; align-items: center; }
-      .fm-app.is-mobile .fm-row__acts { display: none; }
+      .fm-row__acts { display: none; gap: 6px; align-items: center; }
+      /* 按钮仅在 zhuzios(电脑端) 显示；触屏模式只影响单击/双击，不影响按钮 */
+      .fm-app.is-desktop .fm-row__acts { display: flex; }
+      /* 移动端（含触屏的 iWuji）显示「...」按钮打开菜单 */
+      .fm-row__more { display: inline-flex; }
+      .fm-app.is-desktop .fm-row__more { display: none; }
       /* 行内操作按钮：40×40 方，只显示 SVG 图标 */
       .fm-row__btn {
         width: 40px; height: 40px; padding: 0;
@@ -450,15 +454,16 @@
         name: 'home',
 
         onBack() {
+          /* 主页拦截返回手势：菜单打开时先关菜单，然后始终吃掉这次返回 */
           if (typeof filesBackHandler === 'function') {
-            try { return filesBackHandler(); } catch { }
+            try { filesBackHandler(); } catch { }
           }
-          return true;
+          return false;
         },
 
         render() {
           return `
-            <div class="fm-page fm-app ${useDoubleClick() ? 'is-desktop' : 'is-mobile'}">
+            <div class="fm-page fm-app ${isPC() ? 'is-desktop' : 'is-mobile'}">
               <div class="fm-path" id="fmPath"></div>
               <div class="fm-toolbar">
                 <button class="fm-btn" id="fmUpBtn" type="button" disabled title="上级目录">
@@ -467,9 +472,8 @@
                 <button class="fm-btn" id="fmUploadBtn" type="button">
                   <span class="fm-btn__text">上传文件</span>
                 </button>
-                <button class="fm-btn" id="fmMkdirBtn" type="button">
+                <button class="fm-btn" id="fmMkdirBtn" type="button" title="新建文件夹">
                   <span class="fm-btn__icon" aria-hidden="true">📁</span>
-                  <span class="fm-btn__text">新建文件夹</span>
                 </button>
                 <button class="fm-btn" id="fmPasteBtn" type="button" disabled title="粘贴">
                   <span class="fm-btn__text">粘贴</span>
@@ -547,8 +551,11 @@
               });
             });
             ctxMask.addEventListener('click', e => { e.stopPropagation(); closeCtxMenu(); });
-            (page || document.body).appendChild(ctxMask);
-            document.body.appendChild(ctxMenu);
+            /* 菜单和遮罩必须挂到应用根节点（同一棵 DOM/ShadowRoot），
+               否则应用 styles 里的 .fm-ctxmenu 样式穿透不到，菜单会无定位、看不见 */
+            const hostEl = page || root;
+            hostEl.appendChild(ctxMask);
+            hostEl.appendChild(ctxMenu);
             // 定位（超出视口则回拉）
             const r = ctxMenu.getBoundingClientRect();
             const px = Math.min(x, window.innerWidth - r.width - 8);
@@ -661,127 +668,106 @@
                   <span class="fm-row__name">${escapeHtml(it.name)}</span>
                   <span class="fm-row__meta">${meta}</span>
                   <span class="fm-row__acts">
-                    <button data-act="share" class="fm-row__btn" type="button" aria-label="分享" title="分享">${SVG_SHARE}</button>
+                    ${isDir ? '' : `<button data-act="share" class="fm-row__btn" type="button" aria-label="分享" title="分享">${SVG_SHARE}</button>`}
                     <button data-act="rename" class="fm-row__btn" type="button" aria-label="重命名" title="重命名">${SVG_RENAME}</button>
-                    <button data-act="copy" class="fm-row__btn" type="button" aria-label="复制" title="复制">${SVG_COPY}</button>
+                    ${isDir ? '' : `<button data-act="copy" class="fm-row__btn" type="button" aria-label="复制" title="复制">${SVG_COPY}</button>`}
                     <button data-act="delete" class="fm-row__btn fm-row__btn--danger" type="button" aria-label="删除" title="删除">${SVG_DELETE}</button>
                   </span>
+                  <button data-act="more" class="fm-row__btn fm-row__more" type="button" aria-label="更多" title="更多">⋯</button>
                 </div>`;
             }).join('');
 
-            listEl.querySelectorAll('.fm-row').forEach(row => {
-              const name = row.dataset.name;
-              const kind = row.dataset.kind;
-              const full = [...currentPath, name];
-              const isDir = kind === 'dir';
-
-              function openItem() {
-                if (isDir) {
-                  currentPath = full;
-                  render();
-                  return;
-                }
-
-                const file = { path: full, name };
-
-                if (window.WujiFileOpener) {
-                  WujiFileOpener.open(file).catch(e => console.error('[files] open failed', e));
-                } else {
-                  showNoHandler(file);
-                }
-              }
-
-              /* 复制 / 分享 */
-              async function doShare() {
-                if (isDir) { try { WujiToast?.show?.('请选择文件'); } catch {} return; }
-                try {
-                  const file = await WujiFileSystem.read(full);
-                  if (!file) return;
-                  WujiShare?.open([file], ctx);
-                } catch (err) {
-                  console.error('[files share]', err);
-                  try { WujiToast?.show?.('读取文件失败'); } catch {}
-                }
-              }
-              function doCopy() {
-                copiedEntry = { path: full, name, kind, isDir };
-                pasteBtn.disabled = false;
-                try { WujiToast?.show?.(`已复制「${name}」`); } catch {}
-              }
-
-              row.addEventListener('click', (e) => {
-                if (e.target.closest('button')) return;
-                if (row.__longPressed) { row.__longPressed = false; return; }
-                if (useDoubleClick()) {
-                  selectRow(row);
-                } else {
-                  selectRow(null);
-                  guardedOpen(openItem);
-                }
-              });
-
-              /* 移动端长按：弹出菜单 + 遮罩，吞掉随后的 click */
-              if (!useDoubleClick()) {
-                row.addEventListener('pointerdown', e => {
-                  if (e.target.closest('button')) return;
-                  clearTimeout(longTimer);
-                  longTimer = setTimeout(() => {
-                    longRow = row;
-                    showCtxMenu(e.clientX, e.clientY, name, {
-                      '分享': doShare,
-                      '重命名': () => row.querySelector('[data-act="rename"]').click(),
-                      '复制': doCopy,
-                      '删除': () => row.querySelector('[data-act="delete"]').click(),
-                    });
-                    row.__longPressed = true;
-                  }, 500);
-                });
-                const cancelLong = () => clearTimeout(longTimer);
-                row.addEventListener('pointermove', cancelLong);
-                row.addEventListener('pointerup', cancelLong);
-                row.addEventListener('pointercancel', cancelLong);
-                row.addEventListener('pointerleave', cancelLong);
-              }
-
-              row.addEventListener('dblclick', (e) => {
-                if (e.target.closest('button')) return;
-                if (!useDoubleClick()) return;
-                guardedOpen(openItem);
-              });
-
-              row.querySelector('[data-act="share"]').onclick = (e) => { e.stopPropagation(); doShare(); };
-              row.querySelector('[data-act="copy"]').onclick = (e) => { e.stopPropagation(); doCopy(); };
-
-              row.querySelector('[data-act="rename"]').onclick = async (e) => {
-                e.stopPropagation();
-                const nn = await showPrompt('重命名', name, '确定', '输入新名称');
-                if (nn == null || !nn || nn === name) return;
-                try {
-                  await WujiFileSystem.rename(full, nn);
-                } catch (err) {
-                  await showAlert('重命名失败', err && err.message ? err.message : String(err));
-                }
-                render();
-              };
-
-              row.querySelector('[data-act="delete"]').onclick = async (e) => {
-                e.stopPropagation();
-                const tip = isDir
-                  ? `删除文件夹「${name}」及其全部内容？`
-                  : `删除「${name}」？`;
-                const ok = await showConfirm(
-                  isDir ? '删除文件夹' : '删除文件', tip, '删除', true
-                );
-                if (!ok) return;
-                try {
-                  await WujiFileSystem.remove(full);
-                } catch (err) {
-                  await showAlert('删除失败', err && err.message ? err.message : String(err));
-                }
-                render();
-              };
-            });
+            /* 事件用事件委托统一绑在 listEl 上（见下方 bindListEvents），
+               render 只负责生成 DOM，避免每次刷新重复绑定 */
           }
+
+          /* ---------- 列表事件委托（绑定一次，render 后无需重绑） ---------- */
+          function rowFromEvent(e) { return e.target.closest?.('.fm-row'); }
+          function infoOf(row) {
+            const name = row.dataset.name;
+            const kind = row.dataset.kind;
+            return { name, kind, full: [...currentPath, name], isDir: kind === 'dir' };
+          }
+          function openItem(info) {
+            if (info.isDir) { currentPath = info.full; render(); return; }
+            const file = { path: info.full, name: info.name };
+            if (window.WujiFileOpener) {
+              WujiFileOpener.open(file).catch(e => console.error('[files] open failed', e));
+            } else {
+              showNoHandler(file);
+            }
+          }
+          async function doShare(info) {
+            if (info.isDir) { try { WujiToast?.show?.('请选择文件'); } catch {} return; }
+            try {
+              const file = await WujiFileSystem.read(info.full);
+              if (!file) return;
+              WujiShare?.open([file], ctx);
+            } catch (err) {
+              console.error('[files share]', err);
+              try { WujiToast?.show?.('读取文件失败'); } catch {}
+            }
+          }
+          function doCopy(info) {
+            copiedEntry = { path: info.full, name: info.name, kind: info.kind, isDir: info.isDir };
+            pasteBtn.disabled = false;
+            try { WujiToast?.show?.(`已复制「${info.name}」`); } catch {}
+          }
+          async function doRename(info) {
+            const nn = await showPrompt('重命名', info.name, '确定', '输入新名称');
+            if (nn == null || !nn || nn === info.name) return;
+            try { await WujiFileSystem.rename(info.full, nn); }
+            catch (err) { await showAlert('重命名失败', err && err.message ? err.message : String(err)); }
+            render();
+          }
+          async function doDelete(info) {
+            const tip = info.isDir
+              ? `删除文件夹「${info.name}」及其全部内容？`
+              : `删除「${info.name}」？`;
+            const ok = await showConfirm(
+              info.isDir ? '删除文件夹' : '删除文件', tip, '删除', true
+            );
+            if (!ok) return;
+            try { await WujiFileSystem.remove(info.full); }
+            catch (err) { await showAlert('删除失败', err && err.message ? err.message : String(err)); }
+            render();
+          }
+
+          listEl.addEventListener('click', e => {
+            const row = rowFromEvent(e);
+            if (!row) return;
+            const info = infoOf(row);
+            const actBtn = e.target.closest('[data-act]');
+            if (actBtn) {
+              e.stopPropagation();
+              const act = actBtn.dataset.act;
+              if (act === 'share') doShare(info);
+              else if (act === 'copy') doCopy(info);
+              else if (act === 'rename') doRename(info);
+              else if (act === 'delete') doDelete(info);
+              else if (act === 'more') {
+                const r = actBtn.getBoundingClientRect();
+                longRow = row;
+                const actions = {};
+                if (!info.isDir) {
+                  actions['分享'] = () => doShare(info);
+                  actions['复制'] = () => doCopy(info);
+                }
+                actions['重命名'] = () => doRename(info);
+                actions['删除'] = () => doDelete(info);
+                showCtxMenu(r.left, r.bottom + 4, info.name, actions);
+              }
+              return;
+            }
+            if (useDoubleClick()) selectRow(row);
+            else { selectRow(null); guardedOpen(() => openItem(info)); }
+          });
+          listEl.addEventListener('dblclick', e => {
+            if (!useDoubleClick()) return;
+            const row = rowFromEvent(e);
+            if (!row || e.target.closest('button')) return;
+            guardedOpen(() => openItem(infoOf(row)));
+          });
 
           upBtn.onclick = () => goUp();
 

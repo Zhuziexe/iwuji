@@ -170,7 +170,11 @@ window.WujiControlCenter = (() => {
     ccVolumeFill     = document.getElementById('ccVolumeFill');
     ccBrightnessFill = document.getElementById('ccBrightnessFill');
 
-    CC_KEYS.forEach(k => { ccState[k] = !!Store.get('wujios.' + k, false); });
+    CC_KEYS.forEach(k => {
+      /* 橙子分享默认开启：无存储记录时视为 true */
+      const def = (k === 'orangeshare') ? true : false;
+      ccState[k] = Store.get('wujios.' + k, def) !== false;
+    });
     volume     = Store.get('wujios.volume', 60);
     brightness = Store.get('wujios.brightness', 80);
 
