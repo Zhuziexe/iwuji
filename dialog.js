@@ -148,10 +148,11 @@ window.WujiDialog = (() => {
       // zhuzios 无 WJ_IME，继续用原生 input。
       const inputOpt = (opts.input && typeof opts.input === 'object') ? opts.input : null;
       const useImeField = !!window.WJ_IME;
+      const numeric = !!(inputOpt && inputOpt.numeric);
       const inputHtml = inputOpt
         ? (useImeField
           ? `<div class="wj-dialog__field">
-     <div class="wj-dialog__input" data-wj-field="1"
+     <div class="wj-dialog__input" data-wj-field="1" ${numeric ? 'data-wj-ime-mode="num"' : ''}
           data-wj-placeholder="${esc(inputOpt.placeholder || '')}"
           data-wj-value="${esc(inputOpt.value == null ? '' : inputOpt.value)}"
           tabindex="0" inputmode="none"

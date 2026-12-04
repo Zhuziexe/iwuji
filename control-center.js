@@ -1,5 +1,5 @@
 window.WujiControlCenter = (() => {
-  const CC_KEYS = ['wifi', 'bluetooth', 'soundmode', 'cellular'];
+  const CC_KEYS = ['wifi', 'orangeshare', 'soundmode', 'cellular'];
   
   const ICON_RING = `<svg viewBox="0 0 24 24" fill="none"
        stroke="currentColor" stroke-width="2"

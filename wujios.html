@@ -160,17 +160,17 @@
               <span class="cc-icon" data-icon="wifi"></span>
               <span class="cc-label">WLAN</span>
             </button>
-            <button class="cc-toggle" data-key="bluetooth" type="button">
-              <span class="cc-icon" data-icon="bluetooth"></span>
-              <span class="cc-label">蓝牙</span>
+            <button class="cc-toggle" data-key="cellular" type="button">
+              <span class="cc-icon" data-icon="cellular"></span>
+              <span class="cc-label">移动数据</span>
             </button>
             <button class="cc-toggle" data-key="soundmode" type="button">
               <span class="cc-icon" data-icon="ring"></span>
               <span class="cc-label">响铃</span>
             </button>
-            <button class="cc-toggle" data-key="cellular" type="button">
-              <span class="cc-icon" data-icon="cellular"></span>
-              <span class="cc-label">移动数据</span>
+            <button class="cc-toggle" data-key="orangeshare" type="button">
+              <span class="cc-icon" data-icon="orangeshare"></span>
+              <span class="cc-label">橙子分享</span>
             </button>
           </div>
 
@@ -244,6 +244,7 @@
   <script src="desktop-layout.js"></script>
   <script src="overlay.js"></script>
   <script src="notification.js"></script>
+  <script src="share.js"></script>
   <script src="control-center.js"></script>
   <script src="panelsystem.js"></script>
   <script src="dialog.js"></script>
@@ -274,9 +275,10 @@
       <path d="M8.53 16.11a6 6 0 0 1 6.95 0"/>
       <line x1="12" y1="20" x2="12.01" y2="20"/>
     </svg>`,
-      bluetooth: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      orangeshare: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
          stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M6.5 6.5l11 11L12 23V1l5.5 5.5-11 11"/>
+      <circle cx="12" cy="12" r="9"/>
+      <path d="M8 12h8M12 8v8"/>
     </svg>`,
       rocket: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
          stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -3351,7 +3353,7 @@
     WujiTheme.init();
     PanelSystem.init();
     (function migrateControlKeys() {
-      const KEYS = ['volume', 'brightness', 'wifi', 'bluetooth', 'soundmode', 'cellular'];
+      const KEYS = ['volume', 'brightness', 'wifi', 'orangeshare', 'soundmode', 'cellular'];
       let migrated = 0;
       for (const k of KEYS) {
         const oldVal = Store.get('control.' + k, null);

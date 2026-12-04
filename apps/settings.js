@@ -4,7 +4,7 @@
 
   const ICON = {
     wifi: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>`,
-    bluetooth: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11L12 23V1l5.5 5.5-11 11"/></svg>`,
+    orangeshare: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12h8M12 8v8"/></svg>`,
     cellular: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 22h.01"/><path d="M7 22v-4"/><path d="M12 22V12"/><path d="M17 22V6"/><path d="M22 22V2"/></svg>`,
     grid: `<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="7.5" height="7.5" rx="1.6"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.6"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.6"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.6"/></svg>`,
     key: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M10.85 12.15 19 4"/><path d="M18 5l2 2"/><path d="M15 8l2 2"/></svg>`,
@@ -327,7 +327,7 @@
     name: '设置',
     icon: './assets/settings.svg',
     initialRoute: 'home',
-    version: '1.1.6',
+    version: '1.1.7',
 
     foreground() {
       try { foregroundRefresh?.(); } catch (e) { console.error('[settings foreground]', e); }
@@ -421,6 +421,12 @@
         font-size: var(--wj-fs-lg);
         color: var(--wj-text);
         gap: 17px;
+      }
+      .settings-note {
+        padding: 18px 25px;
+        font-size: var(--wj-fs-sm);
+        line-height: 1.6;
+        color: var(--wj-text-dim, #6f7c8f);
       }
       .settings-row + .settings-row {
         border-top: 1px solid rgba(0, 0, 0, .07);
@@ -1228,13 +1234,13 @@
                   <div class="settings-item__icon" style="background:#3a6ff0">${ICON.wifi}</div>
                   <span>WLAN</span>
                 </div>
-                <div class="settings-item" data-act="bluetooth">
-                  <div class="settings-item__icon" style="background:#3a6ff0">${ICON.bluetooth}</div>
-                  <span>蓝牙</span>
-                </div>
                 <div class="settings-item" data-act="cellular">
                   <div class="settings-item__icon" style="background:#34c759">${ICON.cellular}</div>
                   <span>移动数据</span>
+                </div>
+                <div class="settings-item" data-act="orangeshare">
+                  <div class="settings-item__icon" style="background:#ff9500">${ICON.orangeshare}</div>
+                  <span>橙子分享</span>
                 </div>
               </div>
 
@@ -1295,10 +1301,10 @@
             ?.addEventListener('click', () => ctx.push('about'));
           root.querySelector('[data-act="wlan"]')
             ?.addEventListener('click', () => ctx.push('wlan'));
-          root.querySelector('[data-act="bluetooth"]')
-            ?.addEventListener('click', () => ctx.push('bluetooth'));
           root.querySelector('[data-act="cellular"]')
             ?.addEventListener('click', () => ctx.push('cellular'));
+          root.querySelector('[data-act="orangeshare"]')
+            ?.addEventListener('click', () => ctx.push('orangeshare'));
           root.querySelector('[data-act="personalize"]')
             ?.addEventListener('click', () => ctx.push('personalize'));
           root.querySelector('[data-act="storage"]')
@@ -1469,18 +1475,30 @@
         },
       },
 
-      bluetooth: {
-        name: 'bluetooth',
+      orangeshare: {
+        name: 'orangeshare',
 
         render() {
+          let num = '';
+          try { num = window.WujiShare?.getNumber?.() || ''; } catch { }
           return `
             <div class="settings-page">
-              <div class="wj-title">蓝牙</div>
+              <div class="wj-title">橙子分享</div>
 
               <div class="settings-section">
                 <div class="settings-row">
-                  <span>蓝牙</span>
-                  <div class="settings-toggle" data-toggle="bluetooth" role="switch"></div>
+                  <span>橙子分享</span>
+                  <div class="settings-toggle" data-toggle="orangeshare" role="switch"></div>
+                </div>
+                <div class="settings-row">
+                  <span>我的号码</span>
+                  <span id="orangeNum" style="font-weight:700;color:var(--wj-primary)">${num || '未开启'}</span>
+                </div>
+              </div>
+
+              <div class="settings-section">
+                <div class="settings-note">
+                  打开橙子分享后，其他设备可通过你的号码向你发送文件。文件在设备间直连传输，不经过服务器。
                 </div>
               </div>
             </div>
@@ -1488,7 +1506,21 @@
         },
 
         mount(root) {
-          return bindToggle(root, 'bluetooth');
+          const dispose = bindToggle(root, 'orangeshare');
+          const onToggle = e => {
+            if (e.detail?.key !== 'orangeshare') return;
+            const numEl = root.querySelector('#orangeNum');
+            if (numEl) {
+              let num = '';
+              try { num = window.WujiShare?.getNumber?.() || ''; } catch { }
+              numEl.textContent = e.detail.value ? (num || '连接中…') : '未开启';
+            }
+          };
+          window.addEventListener('wuji:cc-toggle-change', onToggle);
+          return () => {
+            window.removeEventListener('wuji:cc-toggle-change', onToggle);
+            if (typeof dispose === 'function') dispose();
+          };
         },
       },
 

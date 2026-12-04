@@ -1,6 +1,7 @@
 (() => {
   const BUNDLE = 'com.wujios.files';
   const MAX_FILE_SIZE = 200 * 1024 * 1024;
+  let filesBackHandler = null;   /* 当前 home 页的返回拦截（长按菜单） */
 
   /* ---------- 运行环境判定 ---------- */
   function isPC() {
@@ -132,6 +133,10 @@
 
   const SVG_DELETE = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>`;
 
+  const SVG_COPY = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
+
+  const SVG_SHARE = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="10.5" x2="15.4" y2="6.5"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/></svg>`;
+
   /* ---------- 类型映射 ---------- */
   function iconFor(kind) {
     switch (kind) {
@@ -221,7 +226,7 @@
     name: '文件管理',
     icon: './assets/files.svg',
     initialRoute: 'home',
-    version: '1.5.0',
+    version: '1.5.1',
 
     styles: `
       .fm-page {
@@ -305,7 +310,7 @@
 
       .fm-row {
         display: grid;
-        grid-template-columns: 48px minmax(0,1fr) 60px 40px 40px;
+        grid-template-columns: 48px minmax(0,1fr) 60px auto;
         align-items: center; gap: 8px;
         padding: 6px 12px; border-radius: 8px;
         font-size: var(--wj-fs-md);
@@ -341,6 +346,9 @@
         text-align: right;
       }
 
+      /* 行内操作按钮组：桌面(宽屏)显示，移动端隐藏改用长按菜单 */
+      .fm-row__acts { display: flex; gap: 6px; align-items: center; }
+      .fm-app.is-mobile .fm-row__acts { display: none; }
       /* 行内操作按钮：40×40 方，只显示 SVG 图标 */
       .fm-row__btn {
         width: 40px; height: 40px; padding: 0;
@@ -360,6 +368,16 @@
       .fm-row__btn.fm-row__btn--danger:hover {
         background: #fde8ef; border-color: #f7c1d3; color: #e0356b;
       }
+
+      /* 移动端长按菜单 + 其他项目遮罩 */
+      .fm-ctxmask { position:absolute; inset:0; z-index:40; background:transparent; }
+      .fm-ctxmenu { position:fixed; z-index:41; min-width:150px; padding:6px;
+        background:#fff; border-radius:12px; box-shadow:0 8px 30px rgba(0,0,0,.2); }
+      .fm-ctxitem { display:flex; align-items:center; gap:10px; width:100%; padding:12px 14px;
+        border:0; border-radius:8px; background:transparent; color:var(--wj-text);
+        font-size:var(--wj-fs-md); text-align:left; cursor:pointer; }
+      .fm-ctxitem:active { background:#eaf0ff; }
+      .fm-ctxitem--danger { color:#e0356b; }
 
       /* ---------- 预览 ---------- */
       .fm-preview {
@@ -425,12 +443,22 @@
     `,
 
     routes: {
+      /* 橙子分享：应用级 route */
+      share: window.WujiShare?.route,
+
       home: {
         name: 'home',
 
+        onBack() {
+          if (typeof filesBackHandler === 'function') {
+            try { return filesBackHandler(); } catch { }
+          }
+          return true;
+        },
+
         render() {
           return `
-            <div class="fm-page">
+            <div class="fm-page fm-app ${useDoubleClick() ? 'is-desktop' : 'is-mobile'}">
               <div class="fm-path" id="fmPath"></div>
               <div class="fm-toolbar">
                 <button class="fm-btn" id="fmUpBtn" type="button" disabled title="上级目录">
@@ -442,6 +470,9 @@
                 <button class="fm-btn" id="fmMkdirBtn" type="button">
                   <span class="fm-btn__icon" aria-hidden="true">📁</span>
                   <span class="fm-btn__text">新建文件夹</span>
+                </button>
+                <button class="fm-btn" id="fmPasteBtn" type="button" disabled title="粘贴">
+                  <span class="fm-btn__text">粘贴</span>
                 </button>
               </div>
               <div class="fm-list" id="fmList"></div>
@@ -471,8 +502,60 @@
           const upBtn = root.querySelector('#fmUpBtn');
           const uploadBtn = root.querySelector('#fmUploadBtn');
           const mkdirBtn = root.querySelector('#fmMkdirBtn');
+          const pasteBtn = root.querySelector('#fmPasteBtn');
 
           let currentPath = ctx.data?.path || [];
+          let copiedEntry = null;        /* 复制的文件/文件夹（粘贴用） */
+          let ctxMenu = null;            /* 长按弹出的菜单元素 */
+          let ctxMask = null;            /* 长按菜单的遮罩 */
+          let longTimer = null;          /* 长按计时器 */
+          let longRow = null;
+
+          /* 返回手势：菜单打开时拦截返回、收回菜单 */
+          function onBack() {
+            if (ctxMenu) { closeCtxMenu(); return false; }
+            return true;
+          }
+          filesBackHandler = onBack;
+
+          function closeCtxMenu() {
+            if (ctxMenu) { ctxMenu.remove(); ctxMenu = null; }
+            if (ctxMask) { ctxMask.remove(); ctxMask = null; }
+            if (longRow) { longRow.classList.remove('is-selected'); longRow = null; }
+          }
+
+          /* 长按菜单：遮罩铺满（盖住其他项目），点击遮罩只关闭菜单不触发其 click */
+          function showCtxMenu(x, y, title, actions) {
+            closeCtxMenu();
+            const page = root.querySelector('.fm-page');
+            ctxMask = document.createElement('div');
+            ctxMask.className = 'fm-ctxmask';
+            ctxMenu = document.createElement('div');
+            ctxMenu.className = 'fm-ctxmenu';
+            let html = `<div style="padding:8px 12px;font-size:16px;color:var(--wj-text-dim);font-weight:700">${escapeHtml(title)}</div>`;
+            Object.keys(actions).forEach(label => {
+              const danger = label === '删除' ? ' fm-ctxitem--danger' : '';
+              html += `<button class="fm-ctxitem${danger}" data-label="${escapeHtml(label)}" type="button">${escapeHtml(label)}</button>`;
+            });
+            ctxMenu.innerHTML = html;
+            ctxMenu.querySelectorAll('.fm-ctxitem').forEach(btn => {
+              btn.addEventListener('click', e => {
+                e.stopPropagation();
+                const fn = actions[btn.dataset.label];
+                closeCtxMenu();
+                if (fn) fn();
+              });
+            });
+            ctxMask.addEventListener('click', e => { e.stopPropagation(); closeCtxMenu(); });
+            (page || document.body).appendChild(ctxMask);
+            document.body.appendChild(ctxMenu);
+            // 定位（超出视口则回拉）
+            const r = ctxMenu.getBoundingClientRect();
+            const px = Math.min(x, window.innerWidth - r.width - 8);
+            const py = Math.min(y, window.innerHeight - r.height - 8);
+            ctxMenu.style.left = Math.max(8, px) + 'px';
+            ctxMenu.style.top = Math.max(8, py) + 'px';
+          }
 
           let lastOpenAt = 0;
           function guardedOpen(fn) {
@@ -577,12 +660,12 @@
                   <span class="fm-row__icon">${icon}</span>
                   <span class="fm-row__name">${escapeHtml(it.name)}</span>
                   <span class="fm-row__meta">${meta}</span>
-                                    <button data-act="rename" class="fm-row__btn" type="button" aria-label="重命名" title="重命名">
-                    ${SVG_RENAME}
-                  </button>
-                  <button data-act="delete" class="fm-row__btn fm-row__btn--danger" type="button" aria-label="删除" title="删除">
-                    ${SVG_DELETE}
-                  </button>
+                  <span class="fm-row__acts">
+                    <button data-act="share" class="fm-row__btn" type="button" aria-label="分享" title="分享">${SVG_SHARE}</button>
+                    <button data-act="rename" class="fm-row__btn" type="button" aria-label="重命名" title="重命名">${SVG_RENAME}</button>
+                    <button data-act="copy" class="fm-row__btn" type="button" aria-label="复制" title="复制">${SVG_COPY}</button>
+                    <button data-act="delete" class="fm-row__btn fm-row__btn--danger" type="button" aria-label="删除" title="删除">${SVG_DELETE}</button>
+                  </span>
                 </div>`;
             }).join('');
 
@@ -608,8 +691,27 @@
                 }
               }
 
+              /* 复制 / 分享 */
+              async function doShare() {
+                if (isDir) { try { WujiToast?.show?.('请选择文件'); } catch {} return; }
+                try {
+                  const file = await WujiFileSystem.read(full);
+                  if (!file) return;
+                  WujiShare?.open([file], ctx);
+                } catch (err) {
+                  console.error('[files share]', err);
+                  try { WujiToast?.show?.('读取文件失败'); } catch {}
+                }
+              }
+              function doCopy() {
+                copiedEntry = { path: full, name, kind, isDir };
+                pasteBtn.disabled = false;
+                try { WujiToast?.show?.(`已复制「${name}」`); } catch {}
+              }
+
               row.addEventListener('click', (e) => {
                 if (e.target.closest('button')) return;
+                if (row.__longPressed) { row.__longPressed = false; return; }
                 if (useDoubleClick()) {
                   selectRow(row);
                 } else {
@@ -618,11 +720,37 @@
                 }
               });
 
+              /* 移动端长按：弹出菜单 + 遮罩，吞掉随后的 click */
+              if (!useDoubleClick()) {
+                row.addEventListener('pointerdown', e => {
+                  if (e.target.closest('button')) return;
+                  clearTimeout(longTimer);
+                  longTimer = setTimeout(() => {
+                    longRow = row;
+                    showCtxMenu(e.clientX, e.clientY, name, {
+                      '分享': doShare,
+                      '重命名': () => row.querySelector('[data-act="rename"]').click(),
+                      '复制': doCopy,
+                      '删除': () => row.querySelector('[data-act="delete"]').click(),
+                    });
+                    row.__longPressed = true;
+                  }, 500);
+                });
+                const cancelLong = () => clearTimeout(longTimer);
+                row.addEventListener('pointermove', cancelLong);
+                row.addEventListener('pointerup', cancelLong);
+                row.addEventListener('pointercancel', cancelLong);
+                row.addEventListener('pointerleave', cancelLong);
+              }
+
               row.addEventListener('dblclick', (e) => {
                 if (e.target.closest('button')) return;
                 if (!useDoubleClick()) return;
                 guardedOpen(openItem);
               });
+
+              row.querySelector('[data-act="share"]').onclick = (e) => { e.stopPropagation(); doShare(); };
+              row.querySelector('[data-act="copy"]').onclick = (e) => { e.stopPropagation(); doCopy(); };
 
               row.querySelector('[data-act="rename"]').onclick = async (e) => {
                 e.stopPropagation();
@@ -723,7 +851,52 @@
             render();
           };
 
+          /* 粘贴：文件直接 read+add；文件夹递归 walkAll+mkdir+add */
+          pasteBtn.onclick = async () => {
+            if (!copiedEntry) return;
+            const src = copiedEntry.path;
+            const destParent = currentPath;
+            if (src.length && destParent.join('/') === src.slice(0, -1).join('/')) {
+              try { WujiToast?.show?.('不能粘贴到原位置'); } catch {}
+              return;
+            }
+            pasteBtn.disabled = true;
+            try {
+              if (!copiedEntry.isDir) {
+                const file = await WujiFileSystem.read(src);
+                await WujiFileSystem.add(destParent, file, { name: copiedEntry.name });
+              } else {
+                const all = await WujiFileSystem.walkAll(src);
+                const rootName = await WujiFileSystem.mkdir(destParent, copiedEntry.name);
+                const base = [...destParent, rootName];
+                for (const entry of all) {
+                  const r = entry.path;   // 已相对 src
+                  if (!r.length) continue;
+                  if (entry.kind === 'dir') {
+                    try { await WujiFileSystem.mkdir([...base, ...r]); } catch {}
+                  } else {
+                    const file = await WujiFileSystem.read([...src, ...r]);
+                    await WujiFileSystem.add([...base, ...r.slice(0, -1)], file, { name: r[r.length - 1] });
+                  }
+                }
+              }
+              try { WujiToast?.show?.('粘贴完成'); } catch {}
+            } catch (err) {
+              console.error('[files paste]', err);
+              await showAlert('粘贴失败', err && err.message ? err.message : String(err));
+            } finally {
+              pasteBtn.disabled = !copiedEntry;
+              render();
+            }
+          };
+
           render();
+
+          return () => {
+            filesBackHandler = null;
+            clearTimeout(longTimer);
+            closeCtxMenu();
+          };
         },
       },
 

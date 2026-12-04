@@ -236,10 +236,8 @@
 
           /* ---------- 模拟 CPU ---------- */
           function fakeCpu(win) {
-            if (win.minimized) return +(Math.random() * 0.3).toFixed(1);
-
             const focused = win.el.classList.contains('is-focused');
-            const base = focused ? 2.5 : 0.8;
+            const base = focused ? 8.2 : 7.2;
             const wave = Math.sin(Date.now() / 1000 + win.id) * 1.5;
             const noise = Math.random() * 0.6;
             return +Math.max(0.1, base + wave + noise).toFixed(1);
@@ -295,13 +293,13 @@
               totalMem += fakeMem(w);
             }
             totalCpu = +(totalCpu + 3 + Math.random() * 2).toFixed(1);
-            totalMem = totalMem + 380;
-
+            totalMem = totalMem + 960;
+            if(totalCpu.toFixed(1) > 100) totalCpu = 100;
             cpuEl.textContent = totalCpu.toFixed(1) + '%';
             cpuBarEl.style.width = Math.min(100, totalCpu) + '%';
 
             memEl.textContent = fmtMem(totalMem);
-            memBarEl.style.width = Math.min(100, (totalMem / 2048) * 100) + '%';
+            memBarEl.style.width = Math.min(100, (totalMem / 4096) * 100) + '%';
 
             procEl.textContent = String(wins.length);
 

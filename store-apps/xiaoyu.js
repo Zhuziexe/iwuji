@@ -17,10 +17,35 @@
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   };
 
+  /* 时间签到时段（分钟用当天 0 点起的分钟数表示） */
+  const TIME_SIGN_SLOTS = [
+    { id: 'morning',   label: '07:00 ~ 09:30', start: 7 * 60,        end: 9 * 60 + 30, coins: 2 },
+    { id: 'noon',      label: '11:00 ~ 12:30', start: 11 * 60,       end: 12 * 60 + 30, coins: 1 },
+    { id: 'afternoon', label: '14:00 ~ 15:30', start: 14 * 60,       end: 15 * 60 + 30, coins: 1 },
+    { id: 'dusk',      label: '16:30 ~ 18:00', start: 16 * 60 + 30,  end: 18 * 60,      coins: 1 },
+    { id: 'night',     label: '19:30 ~ 21:00', start: 19 * 60 + 30,  end: 21 * 60,      coins: 2 },
+  ];
+
+  const nowMinutes = () => {
+    const d = new Date();
+    return d.getHours() * 60 + d.getMinutes();
+  };
+  /* 时间签到的领取记录键：一天一个时段只记一次 */
+  const timeSignKey = slotId => todayKey() + '@' + slotId;
+  /* 返回：claimed 已领取 / missed 错过了 / waiting 再等等 / claimable 可领取 */
+  function timeSlotStatus(S, slot) {
+    if (S.state.timeSignClaimed.includes(timeSignKey(slot.id))) return 'claimed';
+    const now = nowMinutes();
+    if (now > slot.end) return 'missed';
+    if (now < slot.start) return 'waiting';
+    return 'claimable';
+  }
+
   const DEFAULT_STATE = () => ({
     coins: 10,
     bait: 5,
     lastSignIn: '',
+    timeSignClaimed: [],  // 时间签到已领记录（'YYYY-MM-DD@slotId'）
     likedId: null,        // 当前喜欢的 fish.id
     fish: [],             // 钓到的鱼（含质量；价值按公式实时算）
     fishCatalog: [],      // 图鉴：鱼种 id（不记录质量）
@@ -171,6 +196,7 @@
       readyPromise: null,
       scroll: { all: 0, book: 0 },   /* 列表页滚动位置，返回详情时保留 */
       allLimit: 30,                  /* 「全部小鱼」分页：当前渲染条数 */
+      signTab: 'daily',              /* 签到页当前 tab：daily / time */
     };
     S.load = async function () {
       let s = await S.db.get(KEY, null);
@@ -180,6 +206,7 @@
         coins: Math.max(0, Number(s.coins ?? d.coins) || 0),
         bait: Math.max(0, Number(s.bait ?? d.bait) || 0),
         lastSignIn: typeof s.lastSignIn === 'string' ? s.lastSignIn : '',
+        timeSignClaimed: Array.isArray(s.timeSignClaimed) ? s.timeSignClaimed : [],
         likedId: s.likedId ?? null,
         fish: Array.isArray(s.fish) ? s.fish : [],
         fishCatalog: Array.isArray(s.fishCatalog) ? s.fishCatalog : [],
@@ -457,6 +484,26 @@
     .xy-signin__title { font-size:24px; font-weight:800; margin:12px 0 6px; }
     .xy-signin__desc { color: var(--wj-text-muted); font-size:20px; }
     .xy-signin__ok { margin-top:16px; color:#43a047; font-weight:800; font-size:22px; }
+
+    .xy-sign-tabs { display:flex; gap:8px; margin-bottom:14px; }
+    .xy-sign-tab { flex:1; border:none; border-radius:1399px; padding:11px; font-size:21px;
+      font-weight:700; background:#eef2f7; color: var(--wj-text-muted); cursor:pointer; }
+    .xy-sign-tab.is-on { background: var(--wj-primary); color:#fff; }
+
+    /* 时间签到列表 */
+    .xy-timesign { display:flex; flex-direction:column; gap:10px; }
+    .xy-tsrow { display:flex; align-items:center; gap:12px; background:#fff; border-radius:14px;
+      padding:12px 14px; box-shadow:0 3px 10px rgba(0,0,0,.06); }
+    .xy-tsrow__info { flex:1 1 auto; min-width:0; }
+    .xy-tsrow__time { font-size:22px; font-weight:800; }
+    .xy-tsrow__coin { font-size:18px; color: var(--wj-text-muted); margin-top:3px; }
+    .xy-tsrow__btn { flex:0 0 auto; border:none; border-radius:1399px; padding:10px 18px;
+      font-size:19px; font-weight:700; cursor:pointer; min-width:96px; }
+    .xy-tsrow__btn:active { transform:scale(.97); }
+    .xy-tsrow__btn--ok { background: linear-gradient(135deg,#ab47bc,#8e24aa); color:#fff; }
+    .xy-tsrow__btn--done { background:#e8f5e9; color:#43a047; cursor:default; }
+    .xy-tsrow__btn--wait { background:#eef2f7; color: var(--wj-text-muted); cursor:default; }
+    .xy-tsrow__btn--miss { background:#fdecea; color:#c62828; cursor:default; }
   `;
 
   /* =========================================================
@@ -868,7 +915,15 @@
       render(routeCtx) {
         const S = session(routeCtx.nav);
         const signed = S.state.lastSignIn === todayKey();
-        return page(header(S, '签到'), `
+        const tab = S.signTab;
+
+        const tabsHtml = `
+          <div class="xy-sign-tabs">
+            <button class="xy-sign-tab ${tab === 'daily' ? 'is-on' : ''}" data-tab="daily" type="button">每日签到</button>
+            <button class="xy-sign-tab ${tab === 'time' ? 'is-on' : ''}" data-tab="time" type="button">时间签到</button>
+          </div>`;
+
+        const dailyHtml = `
           <div class="xy-signin">
             <div class="xy-signin__coin">${COIN_SVG(96)}</div>
             <div class="xy-signin__title">每日签到</div>
@@ -878,23 +933,75 @@
               : `<div class="xy-actions" style="max-width:320px;margin:22px auto 0">
                    <button class="xy-btn xy-btn--primary" id="xySignBtn" type="button">领取 15 小鱼币</button>
                  </div>`}
-          </div>
-        `);
+          </div>`;
+
+        const timeHtml = `
+          <div class="xy-timesign">
+            ${TIME_SIGN_SLOTS.map(slot => {
+              const st = timeSlotStatus(S, slot);
+              const map = {
+                claimable: { cls: 'ok',   text: '领取' },
+                claimed:   { cls: 'done', text: '已领取' },
+                waiting:   { cls: 'wait', text: '再等等' },
+                missed:    { cls: 'miss', text: '错过了' },
+              };
+              const b = map[st];
+              return `
+                <div class="xy-tsrow">
+                  <div class="xy-tsrow__info">
+                    <div class="xy-tsrow__time">${esc(slot.label)}</div>
+                    <div class="xy-tsrow__coin">+${slot.coins} 小鱼币</div>
+                  </div>
+                  <button class="xy-tsrow__btn xy-tsrow__btn--${b.cls}"
+                          data-slot="${slot.id}" data-state="${st}" type="button"
+                          ${st !== 'claimable' ? 'disabled' : ''}>${b.text}</button>
+                </div>`;
+            }).join('')}
+          </div>`;
+
+        return page(header(S, '签到'), tabsHtml + (tab === 'daily' ? dailyHtml : timeHtml));
       },
       mount(root, ctx) {
         const S = session(ctx.nav);
 
+        /* tab 切换：改 session 状态后只重绘内容区，不动 header */
+        root.querySelectorAll('.xy-sign-tab').forEach(tabBtn => {
+          tabBtn.addEventListener('click', () => {
+            const target = tabBtn.dataset.tab;
+            if (S.signTab === target) return;
+            S.signTab = target;
+            ctx.repaint();
+          });
+        });
+
         const btn = root.querySelector('#xySignBtn');
-        if (!btn) return;
-        btn.addEventListener('click', async () => {
-          if (S.state.lastSignIn === todayKey()) return;
-          S.state.coins += 15;
-          S.state.lastSignIn = todayKey();
-          await S.save();
-          btn.parentElement.outerHTML = '<div class="xy-signin__ok">✓ 签到成功，小鱼币 +15</div>';
-          const coinEl = root.querySelector('.xy-coin span');
-          if (coinEl) coinEl.textContent = S.state.coins;
-          try { WujiToast.show('签到成功：小鱼币 +15 🎉'); } catch { }
+        if (btn) {
+          btn.addEventListener('click', async () => {
+            if (S.state.lastSignIn === todayKey()) return;
+            S.state.coins += 15;
+            S.state.lastSignIn = todayKey();
+            await S.save();
+            ctx.repaint();
+            const coinEl = root.querySelector('.xy-coin span');
+            if (coinEl) coinEl.textContent = S.state.coins;
+            try { WujiToast.show('签到成功：小鱼币 +15 🎉'); } catch { }
+          });
+        }
+
+        /* 时间签到领取 */
+        root.querySelectorAll('.xy-tsrow__btn[data-state="claimable"]').forEach(b => {
+          b.addEventListener('click', async () => {
+            const slot = TIME_SIGN_SLOTS.find(s => s.id === b.dataset.slot);
+            if (!slot) return;
+            if (timeSlotStatus(S, slot) !== 'claimable') { ctx.repaint(); return; }
+            S.state.coins += slot.coins;
+            S.state.timeSignClaimed.push(timeSignKey(slot.id));
+            await S.save();
+            ctx.repaint();
+            const coinEl = root.querySelector('.xy-coin span');
+            if (coinEl) coinEl.textContent = S.state.coins;
+            try { WujiToast.show(`领取成功：小鱼币 +${slot.coins} 🎉`); } catch { }
+          });
         });
       },
     },
@@ -912,18 +1019,20 @@
         let disposed = false;
         let localDispose = null;
 
+        const paint = () => {
+          if (disposed || !root.isConnected) return;
+          root.innerHTML = route.render(ctx);
+          rebind();
+        };
         const rebind = () => {
           if (typeof localDispose === 'function') {
             try { localDispose(); } catch { }
             localDispose = null;
           }
+          /* 暴露局部重绘入口：路由内部状态变化（如切 tab）可只重画本页 */
+          ctx.repaint = paint;
           const ret = route.mount?.(root, ctx);
           localDispose = typeof ret === 'function' ? ret : null;
-        };
-        const paint = () => {
-          if (disposed || !root.isConnected) return;
-          root.innerHTML = route.render(ctx);
-          rebind();
         };
 
         /* ★ 修复时序竞态：render() 是同步的，此刻存档可能还没读完，
@@ -965,7 +1074,7 @@
     name: '杨梅小鱼',
     icon: './assets/xiaoyu.svg',
     initialRoute: 'home',
-    version: '1.4.1',
+    version: '1.4.2',
     devices: ['iwuji', 'pc'],
     styles,
     routes: wrappedRoutes,

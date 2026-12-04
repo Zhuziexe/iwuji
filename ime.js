@@ -13,7 +13,7 @@
   var DATA = window.IME_DATA || {};
   try { delete window.IME_DATA; } catch (e) { window.IME_DATA = undefined; }
 
-  var MODE = { EN: 0, CN9: 1, CN26: 2 };
+  var MODE = { EN: 0, CN9: 1, CN26: 2, NUM: 3 };
   var T9 = { '2': 'abc', '3': 'def', '4': 'ghi', '5': 'jkl', '6': 'mno', '7': 'pqrs', '8': 'tuv', '9': 'wxyz' };
   // 每个数字键的“中间字母”：未完成拼读时，尾部残留由剩余数字键推导，
   // 例 644 剩余 '44' -> 'hh' -> 显示 ni'h / mi'h（而不是来自某组合拼写 ni'i）。
@@ -575,6 +575,32 @@
     root.appendChild(grid);
   }
 
+  /* 纯数字键盘：123 / 456 / 789 / 空 0 完成（用户指定的 4 行布局） */
+  function buildNumbers(root) {
+    var grid = el('div', 'wj-grid9');
+    var rows = [
+      ['1', '2', '3'],
+      ['4', '5', '6'],
+      ['7', '8', '9'],
+    ];
+    for (var r = 0; r < rows.length; r++) {
+      for (var c = 0; c < rows[r].length; c++) {
+        (function (d) {
+          var b = el('div', 'wj-k', d);
+          b.onclick = function () { insertTextAtCursor(d); };
+          grid.appendChild(b);
+        })(rows[r][c]);
+      }
+    }
+    // 第 4 行：空 | 0 | 完成（完成跨两行，和 9 键一致）
+    grid.appendChild(el('div', 'wj-k'));
+    var zero = el('div', 'wj-k', '0');
+    zero.onclick = function () { insertTextAtCursor('0'); };
+    grid.appendChild(zero);
+    var doneBtn = grayBtn(doneLabel(), done); doneBtn.className = 'wj-k gray tall'; grid.appendChild(doneBtn);
+    root.appendChild(grid);
+  }
+
   function buildLetters(root) {
     var box = el('div', 'wj-letters');   // 26 键主键容器（四周留白，见 CSS）
     var rows = [
@@ -625,8 +651,10 @@
     var drop = el('div', 'wj-dropchip', '▼'); drop.onclick = hideKeyboard;
     state.candBar.appendChild(drop);
     kbEl.appendChild(state.candBar);
-    // 主键区（9 键或 26 键，已各自包含空格/完成等行）
-    if (state.mode === MODE.CN9) buildNine(kbEl); else buildLetters(kbEl);
+    // 主键区（数字 / 9 键 / 26 键，已各自包含完成等行）
+    if (state.mode === MODE.NUM) buildNumbers(kbEl);
+    else if (state.mode === MODE.CN9) buildNine(kbEl);
+    else buildLetters(kbEl);
     renderCandidates();
   }
 
@@ -635,7 +663,7 @@
     state.candList.innerHTML = '';
     if (!state.candidates.length) {
       // 拼音无效 / 英文：占位提示（▼ 固定在最右，点击关闭输入法）
-      var ph = el('div', 'wj-ph', state.mode === MODE.EN ? 'English' : '被被输入法');
+      var ph = el('div', 'wj-ph', state.mode === MODE.NUM ? '数字' : (state.mode === MODE.EN ? 'English' : '被被输入法'));
       ph.onclick = hideKeyboard;
       state.candList.appendChild(ph);
     } else {
@@ -761,6 +789,7 @@
     root.appendChild(s);
   }
 
+  var imeStyleEl = null;
   function ensureKeyboard() {
     if (kbEl) return;
     var style = document.createElement('style');
@@ -816,12 +845,21 @@
       '.wj-caret{animation:wj-blink 1s step-start infinite;}' +
       'div[data-wj-field]:not(.wj-ime-open) .wj-caret{display:none;}';
     document.head.appendChild(style);
+    imeStyleEl = style;
 
     // 必须挂在 body（在 #os 之外）：overlay 在底部，不顶起应用。
     kbEl = el('div', 'wj-ime');
-    kbEl.style.display = 'none';
     kbEl.style.height = KB_HEIGHT + 'px';   // 固定高度
     document.body.appendChild(kbEl);
+  }
+
+  /* 关闭时彻底销毁键盘 DOM（移动端输入法弹得少，按需重建很快），
+     避免常驻隐藏节点带来的布局/合成开销。样式可保留复用（很小）。
+     ★ 注意：销毁前必须确认已 hide（键盘没有正在输入的字段）。 */
+  function destroyKeyboard() {
+    if (kbEl && kbEl.parentNode) kbEl.parentNode.removeChild(kbEl);
+    kbEl = null;
+    state.candBar = null; state.candList = null; state.dropEl = null;
   }
 
   function showIME(target) {
@@ -829,7 +867,6 @@
     state.el = target;
     ensureKeyboard();
     buildKeyboard();
-    kbEl.style.display = '';
     state.shown = true;
     // 自绘 div：打 wj-ime-open（光标显示、占位符隐藏）。
     if (isFieldDiv(target)) { try { target.classList.add('wj-ime-open'); } catch (e) {} }
@@ -860,7 +897,7 @@
   function hideKeyboard() {
     if (state.shown) flushInput();   // 收起前把未完成拼音上屏（#1）
     state.shown = false;
-    if (kbEl) kbEl.style.display = 'none';
+    destroyKeyboard();               // 关闭即销毁，下次打开按需重建（重建很快）
     // 输入法关闭后，自绘 div 的光标必须移除（输入法关闭光标关闭）
     if (state.el && isFieldDiv(state.el)) {
       try { state.el.classList.remove('wj-ime-open'); } catch (e) {}
@@ -1018,6 +1055,10 @@
       state.base = isFieldDiv(t) ? (t.textContent || '') : (t.value || '');
       state.composing = ''; state.digits = ''; state.segs = null;
       state.segIdx = 0; state.keyPos = 0; state.cursorMoved = false;
+      // ★ data-wj-ime-mode="num" → 弹出纯数字键盘（WujiDialog 数字输入模式）
+      var wanted = t.getAttribute && t.getAttribute('data-wj-ime-mode');
+      if (wanted === 'num') setMode(MODE.NUM);
+      else if (state.mode === MODE.NUM) setMode(MODE.CN9);
     }
     // ★ 自绘 div：必须在 showIME（弹键盘/压缩 appView，会改变布局）之前，
     //   用点击的原始视口坐标算出光标位置。否则坐标对应的是旧布局，命中会错位

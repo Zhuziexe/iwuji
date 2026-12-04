@@ -172,12 +172,19 @@
     <path d="M15 18l-6-6 6-6"/>
   </svg>`;
 
+  const SVG_SHARE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
+    <line x1="8.6" y1="10.5" x2="15.4" y2="6.5"/>
+    <line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/>
+  </svg>`;
+
   WujiApps.register({
     bundlename: BUNDLE,
     name: '图库',
     icon: './assets/photos.svg',
     initialRoute: 'home',
-    version: '1.4.1',
+    version: '1.4.2',
 
     /* ★ 回到前台时重新加载列表（拍照/删除后切回即最新）。
        用函数钩子，不再依赖事件广播。 */
@@ -433,7 +440,7 @@
         display: flex; align-items: center; justify-content: space-around;
         gap: 4px;
         height: 60px;
-        width: 240px;
+        width: 290px;
         max-width: calc(100% - 32px);
         padding: 0 6px;
         border-radius: 16px;
@@ -605,6 +612,9 @@
     `,
 
     routes: {
+      /* 橙子分享：应用级 route（分享面板作为 activity 进栈） */
+      share: window.WujiShare?.route,
+
       home: {
         name: 'home',
 
@@ -1083,6 +1093,7 @@
                     <path d="M12 11v5"/><path d="M12 8h.01"/>
                   </svg>
                 </button>
+                <button class="ph-detail__btn" id="phShareBtn" type="button" aria-label="分享">${SVG_SHARE}</button>
                 <button class="ph-detail__btn" id="phNextBtn" type="button" aria-label="下一张">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M9 18l6-6-6-6"/>
@@ -1125,6 +1136,7 @@
           const prevBtn = root.querySelector('#phPrevBtn');
           const nextBtn = root.querySelector('#phNextBtn');
           const infoBtn = root.querySelector('#phInfoBtn');
+          const shareBtn = root.querySelector('#phShareBtn');
 
           let currentName = name;
           let list = [];
@@ -1304,6 +1316,7 @@
             if (prevBtn) prevBtn.disabled = i <= 0;
             if (nextBtn) nextBtn.disabled = i < 0 || i >= list.length - 1;
             if (infoBtn) infoBtn.disabled = i < 0;
+            if (shareBtn) shareBtn.disabled = i < 0;
           }
 
           function syncZoomOrigin() {
@@ -1568,6 +1581,18 @@
             e.stopPropagation();
             const f = list[idx()];
             ctx.push('info', { name: currentName, file: f || null }, { transition: 'slide' });
+          });
+          if (shareBtn) shareBtn.addEventListener('click', async e => {
+            e.stopPropagation();
+            if (!currentName) return;
+            try {
+              const file = await WujiFileSystem.read(['Pictures', currentName]);
+              if (!file) return;
+              WujiShare?.open([file], ctx);
+            } catch (err) {
+              console.error('[photos share]', err);
+              try { WujiToast?.show?.('读取文件失败'); } catch { }
+            }
           });
 
           delBtn.addEventListener('click', async (e) => {

@@ -1269,7 +1269,7 @@ img {
   grid-row: 1;
 }
 
-.cc-toggle[data-key="bluetooth"] {
+.cc-toggle[data-key="cellular"] {
   grid-column: 3 / span 2;
   grid-row: 2;
 }
@@ -1279,7 +1279,7 @@ img {
   grid-row: 3;
 }
 
-.cc-toggle[data-key="cellular"] {
+.cc-toggle[data-key="orangeshare"] {
   grid-column: 3 / span 2;
   grid-row: 3;
 }

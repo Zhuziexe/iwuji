@@ -458,15 +458,24 @@
     peer.on('open', pid => {
       S.myPeerId = pid;
       S.ready = true;
+      /* ★ 橙子分享复用电话 peer：暴露只读访问器，号码即电话号码 */
+      try { window.WujiPhonePeer = () => (S.peer && !S.peer.destroyed ? S.peer : null); } catch { }
+      try { window.WujiShare?.onPeerReady?.(S.peer, pid); } catch { }
       notify();
     });
 
     peer.on('connection', conn => {
+      /* ★ 橙子分享：非电话信令的数据交给 WujiShare 处理（复用同一 peer / 同一号码）。
+         电话信令是 {type:'reject'|'cancel'|'hangup'}，其余交给分享模块。 */
       conn.on('data', data => {
         if (!data) return;
         if (data.type === 'reject') handleRemoteReject();
         else if (data.type === 'cancel') handleRemoteCancel();
         else if (data.type === 'hangup') handleRemoteHangup();
+        else {
+          try { window.WujiShare?.onData?.(data, conn, peer); } catch (e) { console.warn('[phone] share data', e); }
+          return;   // 不关闭连接：文件传输可能分片，交给分享模块管理生命周期
+        }
         try { conn.close(); } catch { }
       });
       conn.on('error', () => { });
@@ -689,7 +698,7 @@
     name: '电话',
     icon: './assets/phone.svg',
     initialRoute: 'dialer',
-    version: '2.3.3',
+    version: '2.3.4',
 
     /* 电话是系统常驻应用：onBoot 只在系统开机触发，
        onShutdown 只在系统关机触发（应用自身退出不会调这两个）。 */
