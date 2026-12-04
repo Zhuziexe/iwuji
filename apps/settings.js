@@ -1507,17 +1507,28 @@
 
         mount(root) {
           const dispose = bindToggle(root, 'orangeshare');
+          const refreshNum = () => {
+            const numEl = root.querySelector('#orangeNum');
+            if (!numEl) return false;
+            let num = '';
+            try { num = window.WujiShare?.getNumber?.() || ''; } catch { }
+            if (num) { numEl.textContent = num; return true; }
+            return false;
+          };
           const onToggle = e => {
             if (e.detail?.key !== 'orangeshare') return;
             const numEl = root.querySelector('#orangeNum');
-            if (numEl) {
-              let num = '';
-              try { num = window.WujiShare?.getNumber?.() || ''; } catch { }
-              numEl.textContent = e.detail.value ? (num || '连接中…') : '未开启';
-            }
+            if (numEl && !refreshNum()) numEl.textContent = e.detail.value ? '连接中…' : '未开启';
           };
           window.addEventListener('wuji:cc-toggle-change', onToggle);
+          /* 号码来自电话 peer（开机后异步就绪），轮询到拿到为止 */
+          let tries = 0;
+          const numTimer = setInterval(() => {
+            if (refreshNum() || ++tries > 30) clearInterval(numTimer);
+          }, 500);
+          refreshNum();
           return () => {
+            clearInterval(numTimer);
             window.removeEventListener('wuji:cc-toggle-change', onToggle);
             if (typeof dispose === 'function') dispose();
           };

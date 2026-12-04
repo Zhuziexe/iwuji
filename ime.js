@@ -575,9 +575,9 @@
     root.appendChild(grid);
   }
 
-  /* 纯数字键盘：123 / 456 / 789 / 空 0 完成（用户指定的 4 行布局） */
+  /* 数字键盘：独立样式，3 列 4 行；最后一行 [退格][0][完成] */
   function buildNumbers(root) {
-    var grid = el('div', 'wj-grid9');
+    var grid = el('div', 'wj-numgrid');
     var rows = [
       ['1', '2', '3'],
       ['4', '5', '6'],
@@ -592,12 +592,12 @@
         })(rows[r][c]);
       }
     }
-    // 第 4 行：空 | 0 | 完成（完成跨两行，和 9 键一致）
-    grid.appendChild(el('div', 'wj-k'));
+    // 最后一行：[退格] [0] [完成]
+    grid.appendChild(grayBtn('⌫', backspace));
     var zero = el('div', 'wj-k', '0');
     zero.onclick = function () { insertTextAtCursor('0'); };
     grid.appendChild(zero);
-    var doneBtn = grayBtn(doneLabel(), done); doneBtn.className = 'wj-k gray tall'; grid.appendChild(doneBtn);
+    grid.appendChild(grayBtn(doneLabel(), done));
     root.appendChild(grid);
   }
 
@@ -825,6 +825,9 @@
       /* 主键区：4 行 5 列网格（9 键） */
       '.wj-grid9{display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(4,1fr);' +
       'gap:6px;padding:8px;flex:1;min-height:0;}' +
+      /* 数字键盘：独立 3 列 4 行网格 */
+      '.wj-numgrid{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(4,1fr);' +
+      'gap:8px;padding:10px;flex:1;min-height:0;}' +
       /* 26 键主键容器：四周留白，与 9 键网格互不干扰 */
       '.wj-letters{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px;box-sizing:border-box;}' +
       '.wj-row{display:flex;gap:4px;justify-content:center;flex:1 1 0;min-height:0;margin-bottom:4px;}' +

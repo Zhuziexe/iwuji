@@ -2426,7 +2426,9 @@
          最小化/失焦时随窗口隐藏，恢复时仍在。 */
       try {
         window.WujiDialog?.setHostProvider?.(bundle => {
-          const b = bundle || window.WujiAppLauncher?.getCurrentBundle?.();
+          /* ★ 未传 bundlename = 系统级全屏弹窗（不挂应用窗口）；
+             传了 bundlename 才挂进对应应用窗口的 ShadowRoot。 */
+          const b = bundle;
           if (!b) return null;
           /* ★ 用公开 API WujiWindows.list()：wins 是 WujiWindows IIFE 内的
              私有变量，在这里直接引用会抛 ReferenceError 被 dialog.js 吞掉，

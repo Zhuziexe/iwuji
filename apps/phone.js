@@ -458,8 +458,11 @@
     peer.on('open', pid => {
       S.myPeerId = pid;
       S.ready = true;
-      /* ★ 橙子分享复用电话 peer：暴露只读访问器，号码即电话号码 */
+      /* ★ 橙子分享复用电话 peer：暴露只读访问器。
+         号码直接取运行时 S.myPeerId（unavailable-id 会换号），
+         与电话「我的号码」显示一致；多标签页各读各的，不读 localStorage，避免串号。 */
       try { window.WujiPhonePeer = () => (S.peer && !S.peer.destroyed ? S.peer : null); } catch { }
+      try { window.WujiPhoneNumber = () => S.myPeerId || ''; } catch { }
       try { window.WujiShare?.onPeerReady?.(S.peer, pid); } catch { }
       notify();
     });

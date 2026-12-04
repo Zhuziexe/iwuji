@@ -1,26 +1,26 @@
 /* =========================================================
-   share.js —— 橙子分享（WujiShare）系统级 P2P 文件分享
+   share.js —— 橙子分享（WujiShare）P2P 文件分享
 
-   - 复用电话的 PeerJS peer（号码 = 电话号码），不另建连接、不占用第二个号码
+   - 复用电话的 PeerJS peer（号码 = 电话运行时号码），不另建连接
+   - 号码直接取电话的 window.WujiPhoneNumber()，多标签页各读各的，不串号
    - 文件分片走 DataChannel，不经过任何服务器
-   - 系统级下方面板：独立 host + WujiNavigation（slide-up 转场）
-   - 接收：分片拼装为 Blob → 写入文件系统 Pictures
+   - 分享面板：应用级 route（类似 Android Activity），slide-up 转场
+   - 面板样式全部内联（ShadowRoot 内 head 注入的样式穿透不了）
+   - 号码输入框用自绘字段(data-wj-field) + 数字输入法
    ========================================================= */
 (() => {
   'use strict';
 
   const BUNDLE = 'com.wujios.share';
-  const NUM_KEY = 'wujios.phone.number';       // 与电话共用号码
   const NUM_RE = /^1\d{5}$/;
   const CHUNK = 15 * 1024;                      // 每片 15KB（保守，兼容各浏览器）
   const TAG = '__orangeShare';
 
-  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c =>
-    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-
   function getNumber() {
+    /* ★ 直接取电话运行时的号码（电话 UI 显示的也是它），避免多标签页读
+       localStorage 串号：各 tab 的 peer 号码独立，unavailable-id 换号后也一致。 */
     try {
-      const n = String(localStorage.getItem(NUM_KEY) || '').trim();
+      const n = String(window.WujiPhoneNumber?.() || '').trim();
       return NUM_RE.test(n) ? n : '';
     } catch { return ''; }
   }
@@ -40,16 +40,48 @@
     try { return window.WujiPhonePeer?.() || null; } catch { return null; }
   }
 
+  /* 收到发送请求：弹系统对话框询问是否接受 */
+  async function handleAsk(data, conn) {
+    /* 超时保护：请求发出超过 10 秒视为过期，直接拒绝，避免"超时后同意"造成误传 */
+    if (data.ts && Date.now() - data.ts > 20000) {
+      try { conn.send({ [TAG]: 1, kind: 'reject', id: data.id }); } catch { }
+      return;
+    }
+    let ok = false;
+    try {
+      const res = await WujiDialog.show({
+        title: '橙子分享',
+        content: `是否接受文件「${data.name || '文件'}」？`,
+        buttons: [
+          { value: '否' },
+          { value: '是', primary: true },
+        ],
+      });
+      ok = (res === '是');
+    } catch { ok = false; }
+    /* 用户在对话框停留过久才点同意 → 同样视为过期 */
+    if (ok && data.ts && Date.now() - data.ts > 20000) ok = false;
+    try {
+      conn.send({ [TAG]: 1, kind: ok ? 'accept' : 'reject', id: data.id });
+    } catch { }
+  }
+
   /* ---------- 接收分片 ---------- */
   function onData(data, conn) {
     if (!data || data[TAG] !== 1) return;
     /* 关闭橙子分享时忽略分享数据（不影响电话信令，电话在 phone.js 里优先处理） */
     if (!isEnabled()) return;
     const kind = data.kind;
+    if (kind === 'ask') {
+      handleAsk(data, conn);
+      return;
+    }
+    if (kind === 'accept' || kind === 'reject' || kind === 'ack') {
+      return;   // 这些是发送端监听的应答，接收端忽略
+    }
     if (kind === 'meta') {
       const box = { meta: data, chunks: new Map(), got: 0, timer: null };
       inbox.set(data.id, box);
-      // 超时清理（5 分钟）
       box.timer = setTimeout(() => inbox.delete(data.id), 5 * 60 * 1000);
       try { conn.send({ [TAG]: 1, kind: 'ack', id: data.id }); } catch { }
       toast(`正在接收：${data.name}`);
@@ -118,24 +150,52 @@
     }
 
     conn.on('error', () => { });
+
+    /* 等待对方同意的应答（10 秒超时） */
+    function waitAnswer(id) {
+      return new Promise(resolve => {
+        let done = false;
+        const finish = v => { if (done) return; done = true; clearTimeout(t); try { conn.off?.('data', onReply); } catch { } resolve(v); };
+        const onReply = d => {
+          if (!d || d[TAG] !== 1 || d.id !== id) return;
+          if (d.kind === 'accept') finish('accept');
+          else if (d.kind === 'reject') finish('reject');
+        };
+        try { conn.on('data', onReply); } catch { }
+        const t = setTimeout(() => finish('timeout'), 20000);
+      });
+    }
+
     for (const file of files) {
+      const id = 'f_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      const fileName = file.name || 'file';
       try {
-        const id = 'f_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+        /* 1) 先发请求，等对方同意（10 秒） */
+        conn.send({
+          [TAG]: 1, kind: 'ask', id, name: fileName, ts: Date.now(),
+          mime: file.type || 'application/octet-stream', size: file.size || 0,
+        });
+        toast('发送中，需要对方同意');
+        const answer = await waitAnswer(id);
+        if (answer === 'reject') { toast('对方已拒绝'); continue; }
+        if (answer === 'timeout') { toast('对方未同意，发送超时'); continue; }
+        toast('对方已同意，正在发送');
+
+        /* 2) 同意后发送分片（不限时） */
         const buf = await file.arrayBuffer();
         const total = Math.max(1, Math.ceil(buf.byteLength / CHUNK));
         conn.send({
-          [TAG]: 1, kind: 'meta', id,
-          name: file.name || 'file', mime: file.type || 'application/octet-stream',
+          [TAG]: 1, kind: 'meta', id, name: fileName,
+          mime: file.type || 'application/octet-stream',
           size: buf.byteLength, total,
         });
         for (let i = 0; i < total; i++) {
           const slice = buf.slice(i * CHUNK, Math.min((i + 1) * CHUNK, buf.byteLength));
           conn.send({ [TAG]: 1, kind: 'chunk', id, seq: i, buf: slice });
-          // 让出事件循环，避免一次塞满缓冲
           if (i % 8 === 7) await new Promise(r => setTimeout(r, 0));
         }
         conn.send({ [TAG]: 1, kind: 'end', id });
-        toast(`已发送：${file.name || 'file'}`);
+        toast('发送完成');
       } catch (e) {
         console.error('[share] send file', e);
         toast('发送失败：' + (e?.message || '未知错误'));
@@ -146,66 +206,41 @@
 
   /* =========================================================
      分享面板：应用级 route（类似 Android Activity）
-       - 注入到宿主应用的 nav 栈，slide-up 转场
-       - 侧滑进多任务再回来，面板仍在栈里（应用实例未销毁）
-       - 调用：宿主 routes 里注册 'share': WujiShare.route，
-               点击分享时 WujiShare.open(files, ctx)
+       - 注入宿主 nav 栈，slide-up 转场；切到多任务再回来面板仍在
+       - 样式全部内联（ShadowRoot 内 head 注入样式穿透不了）
+       - 号码框用自绘字段，点击弹数字输入法
      ========================================================= */
-  const PANEL_STYLE = `
-    .wj-sp { position:absolute; inset:0; display:flex; flex-direction:column;
-      padding-top:var(--statusbar-h,36px); font-family:var(--wj-font); color:var(--wj-text); }
-    .wj-sp__mask { position:absolute; inset:0; background:rgba(0,0,0,.4); }
-    .wj-sp__sheet { position:absolute; left:0; right:0; bottom:0; height:66%; background:#fff;
-      border-radius:20px 20px 0 0; overflow:hidden; display:flex; flex-direction:column;
-      box-shadow:0 -8px 30px rgba(0,0,0,.2); }
-    .wj-sp__head { flex:0 0 auto; padding:16px 18px 12px; display:flex; align-items:center; gap:10px; }
-    .wj-sp__title { flex:1; font-size:26px; font-weight:800; }
-    .wj-sp__close { width:40px; height:40px; border:0; border-radius:50%; background:var(--wj-bg-alt,#eef1f6);
-      font-size:22px; cursor:pointer; color:var(--wj-text); }
-    .wj-sp__sub { font-size:20px; color:var(--wj-text-muted); padding:0 18px 10px; }
-    .wj-sp__body { flex:1; min-height:0; overflow-y:auto; padding:0 18px 24px; }
-    .wj-sp__label { font-size:18px; color:var(--wj-text-dim); margin:8px 0 10px; }
-    .wj-sp__input { width:100%; box-sizing:border-box; padding:14px 16px; border:0; border-radius:14px;
-      background:var(--wj-bg-alt,#eef1f6); font-size:24px; color:var(--wj-text); outline:none; }
-    .wj-sp__btn { width:100%; margin-top:14px; padding:15px; border:0; border-radius:999px;
-      background:var(--wj-primary,#3a6ff0); color:#fff; font-size:22px; font-weight:700; cursor:pointer; }
-    .wj-sp__btn:disabled { opacity:.5; }
-    .wj-sp__tip { margin-top:16px; font-size:17px; line-height:1.6; color:var(--wj-text-dim); }
-    .wj-sp__mynum { font-weight:800; color:var(--wj-primary); }
-  `;
-  let styleInjected = false;
-  function ensureStyle() {
-    if (styleInjected) return;
-    const st = document.createElement('style');
-    st.textContent = PANEL_STYLE;
-    document.head.appendChild(st);
-    styleInjected = true;
-  }
-
-  /* 应用级分享 route：宿主把它注册进自己的 routes */
   const shareRoute = {
     name: 'share',
     transition: 'slide-up',
 
     render(routeCtx) {
-      ensureStyle();
       const num = getNumber();
       const files = (routeCtx.data && routeCtx.data.files) || [];
+      /* wujios 有 WJ_IME → 自绘字段弹数字键盘；zhuzios 无 IME → 原生 input */
+      const fieldHtml = window.WJ_IME
+        ? `<div id="wjSpNum" data-wj-field="1" data-wj-ime-mode="num"
+               data-wj-placeholder="输入 6 位号码"
+               tabindex="0" inputmode="none"
+               autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+               style="width:100%;box-sizing:border-box;padding:14px 16px;border:0;border-radius:14px;background:var(--wj-bg-alt,#eef1f6);font-size:24px;color:var(--wj-text,#1c2536);outline:none;min-height:58px;line-height:30px"></div>`
+        : `<input id="wjSpNum" type="tel" inputmode="numeric" maxlength="6"
+               placeholder="输入 6 位号码" autocomplete="off"
+               style="width:100%;box-sizing:border-box;padding:14px 16px;border:0;border-radius:14px;background:var(--wj-bg-alt,#eef1f6);font-size:24px;color:var(--wj-text,#1c2536);outline:none;min-height:58px">`;
       return `
-        <div class="wj-sp">
-          <div class="wj-sp__mask" id="wjSpMask"></div>
-          <div class="wj-sp__sheet">
-            <div class="wj-sp__head">
-              <div class="wj-sp__title">橙子分享</div>
-              <button class="wj-sp__close" id="wjSpClose" type="button" aria-label="关闭">×</button>
+        <div style="position:absolute;inset:0;font-family:var(--wj-font,system-ui,sans-serif);color:var(--wj-text,#1c2536);box-sizing:border-box">
+          <div id="wjSpMask" style="position:absolute;inset:0;background:rgba(0,0,0,.4)"></div>
+          <div style="position:absolute;left:0;right:0;bottom:0;height:88%;background:#fff;border-radius:20px 20px 0 0;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 -8px 30px rgba(0,0,0,.2);box-sizing:border-box">
+            <div style="flex:0 0 auto;padding:16px 18px 12px;display:flex;align-items:center;gap:10px">
+              <div style="flex:1;font-size:26px;font-weight:800">橙子分享</div>
+              <button id="wjSpClose" type="button" aria-label="关闭" style="width:40px;height:40px;border:0;border-radius:50%;background:var(--wj-bg-alt,#eef1f6);font-size:22px;cursor:pointer;color:var(--wj-text,#1c2536)">×</button>
             </div>
-            <div class="wj-sp__sub">分享 ${files.length} 个文件</div>
-            <div class="wj-sp__body">
-              <div class="wj-sp__label">对方号码（我的号码：<span class="wj-sp__mynum">${num || '未开启'}</span>）</div>
-              <input class="wj-sp__input" id="wjSpNum" type="tel" inputmode="numeric"
-                     maxlength="6" placeholder="输入 6 位号码" autocomplete="off">
-              <button class="wj-sp__btn" id="wjSpSend" type="button">发送</button>
-              <div class="wj-sp__tip">文件在设备间直连传输，不经过服务器。请让对方先在「设置 → 橙子分享」中打开开关。</div>
+            <div style="font-size:20px;color:var(--wj-text-muted,#4a566b);padding:0 18px 10px">分享 ${files.length} 个文件</div>
+            <div style="flex:1;min-height:0;overflow-y:auto;padding:0 18px 24px;box-sizing:border-box">
+              <div style="font-size:18px;color:var(--wj-text-dim,#6f7c8f);margin:8px 0 10px">对方号码（我的号码：<span style="font-weight:800;color:var(--wj-primary,#3a6ff0)">${num || '未开启'}</span>）</div>
+              ${fieldHtml}
+              <button id="wjSpSend" type="button" disabled style="width:100%;margin-top:14px;padding:15px;border:0;border-radius:999px;background:var(--wj-primary,#3a6ff0);color:#fff;font-size:22px;font-weight:700;cursor:pointer">发送</button>
+              <div style="margin-top:16px;font-size:17px;line-height:1.6;color:var(--wj-text-dim,#6f7c8f)">文件在设备间直连传输，不经过服务器。请让对方先在「设置 → 橙子分享」中打开开关。</div>
             </div>
           </div>
         </div>
@@ -213,18 +248,25 @@
     },
 
     mount(root, ctx) {
+      /* 自绘字段的光标/占位符样式需注入到字段所在树（可穿透 ShadowRoot） */
+      try { window.WJ_IME?.ensureFieldStyle?.(root.getRootNode()); } catch { }
       const files = (ctx.data && ctx.data.files) || [];
       root.querySelector('#wjSpClose')?.addEventListener('click', () => ctx.pop());
       root.querySelector('#wjSpMask')?.addEventListener('click', () => ctx.pop());
       const input = root.querySelector('#wjSpNum');
       const btn = root.querySelector('#wjSpSend');
       if (!input || !btn) return;
-      const sync = () => { btn.disabled = !/^1\d{5}$/.test(input.value.trim()); };
-      input.addEventListener('input', sync);
-      sync();
+      const text = () => {
+        if (input.tagName === 'INPUT') return (input.value || '').trim();
+        try { return String(window.WJ_IME?.getFieldText?.(input) ?? input.textContent ?? '').trim(); }
+        catch { return (input.textContent || '').trim(); }
+      };
+      input.addEventListener('input', () => { btn.disabled = !NUM_RE.test(text()); });
+      btn.disabled = !NUM_RE.test(text());
       btn.addEventListener('click', async () => {
-        const target = input.value.trim();
-        if (!/^1\d{5}$/.test(target)) { toast('请输入 6 位号码'); return; }
+        const target = text();
+        if (!NUM_RE.test(target)) { toast('请输入 6 位号码'); return; }
+        ctx.pop();   /* 点击发送后立即关闭面板 */
         btn.disabled = true;
         await sendTo(target, files);
         btn.disabled = false;
@@ -238,15 +280,12 @@
       { transition: 'slide-up' });
   }
 
-  /* ---------- peer 就绪（电话 open 时回调） ---------- */
-  function onPeerReady(p, pid) {
-    // 号码与电话一致；这里不做额外事，仅为将来扩展预留
-  }
+  function onPeerReady(p, pid) { }
 
   window.WujiShare = {
     getNumber, onData, onPeerReady,
     route: shareRoute, open,
-    get isOpen() { return !!(host && host.classList.contains('is-open')); },
+    get isOpen() { return false; },
     get enabled() { return !!getNumber(); },
   };
 })();
