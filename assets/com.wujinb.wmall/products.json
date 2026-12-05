@@ -24,7 +24,7 @@
           "id": "black",
           "text": "牛逼黑",
           "image": "./assets/com.wujinb.wmall/iwuji_black.png",
-          "buyable": true
+          "buyable": false
         }
       ],
       "specs": [
@@ -61,7 +61,7 @@
           "id": "red",
           "text": "牛逼红",
           "image": "./assets/com.wujinb.wmall/iwuji_neo_red.png",
-          "buyable": false
+          "buyable": true
         },
         {
           "id": "white",
@@ -108,13 +108,13 @@
           "id": "sky",
           "text": "天空蓝",
           "image": "./assets/com.wujinb.wmall/wujibuds_sky.png",
-          "buyable": true
+          "buyable": false
         },
         {
           "id": "blue",
           "text": "牛逼蓝",
           "image": "./assets/com.wujinb.wmall/wujibuds_blue.png",
-          "buyable": true
+          "buyable": false
         }
       ]
     },
@@ -140,7 +140,7 @@
       "name": "iWuji Neo透明保护壳",
       "shop": "iWuji官方旗舰店",
       "price": 39,
-      "buyable": false
+      "buyable": true
     },
     {
       "id": "iwuji_glass",
@@ -164,7 +164,7 @@
       "name": "牛逼素皮保护壳",
       "shop": "iWuji官方旗舰店",
       "price": 109,
-      "buyable": false
+      "buyable": true
     },
     {
       "id": "nb_sticker",
@@ -172,7 +172,7 @@
       "name": "吴际牛逼贴纸",
       "shop": "吴际玩具官方旗舰店",
       "price": 12,
-      "buyable": false
+      "buyable": true
     },
     {
       "id": "nb_sticker_big",
@@ -190,7 +190,7 @@
       "shop": "吴际玩具官方旗舰店",
       "badge": "新品",
       "price": 14,
-      "buyable": false
+      "buyable": true
     }
   ]
 }
