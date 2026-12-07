@@ -12,13 +12,13 @@
           "id": "blue",
           "text": "牛逼蓝",
           "image": "./assets/com.wujinb.wmall/iwuji_blue.png",
-          "buyable": false
+          "buyable": true
         },
         {
           "id": "white",
           "text": "牛逼白",
           "image": "./assets/com.wujinb.wmall/iwuji_white.png",
-          "buyable": false
+          "buyable": true
         },
         {
           "id": "black",
@@ -67,13 +67,13 @@
           "id": "white",
           "text": "牛逼白",
           "image": "./assets/com.wujinb.wmall/iwuji_neo_white.png",
-          "buyable": false
+          "buyable": true
         },
         {
           "id": "purple",
           "text": "牛逼紫",
           "image": "./assets/com.wujinb.wmall/iwuji_neo_purple.png",
-          "buyable": false
+          "buyable": true
         }
       ],
       "specs": [
@@ -108,13 +108,13 @@
           "id": "sky",
           "text": "天空蓝",
           "image": "./assets/com.wujinb.wmall/wujibuds_sky.png",
-          "buyable": true
+          "buyable": false
         },
         {
           "id": "blue",
           "text": "牛逼蓝",
           "image": "./assets/com.wujinb.wmall/wujibuds_blue.png",
-          "buyable": true
+          "buyable": false
         }
       ]
     },
@@ -132,7 +132,7 @@
       "name": "iWuji透明保护壳",
       "shop": "iWuji官方旗舰店",
       "price": 39,
-      "buyable": false
+      "buyable": true
     },
     {
       "id": "iwuji_neo_case",
@@ -140,7 +140,7 @@
       "name": "iWuji Neo透明保护壳",
       "shop": "iWuji官方旗舰店",
       "price": 39,
-      "buyable": false
+      "buyable": true
     },
     {
       "id": "iwuji_glass",
