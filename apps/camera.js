@@ -10,8 +10,12 @@
   /* 拍照：输出比例跟随窗口，长边压到 1440。
      录像：固定 16:9 横屏，等比缩放 contain（不裁切，必要时加黑边）。 */
   const PHOTO_MAX_EDGE = 1440;
-  const VIDEO_ASPECT = 16 / 9;
-  const VIDEO_MAX_EDGE = 1280;   // → 1280×720
+  const VIDEO_MAX_EDGE = 1280;   // iWuji → 960×1280(3:4)；电脑 → 1280×720(16:9)
+
+  /* 设备判断：iWuji 录像 3:4 竖屏 cover；电脑(电脑端)录像 16:9 横屏 contain */
+  const isPC = () => window.WujiDevices?.currentDevice?.() === 'pc'
+    || window.__OPENWUJI_PLATFORM === 'zhuzios';
+  const VIDEO_ASPECT_16_9 = 16 / 9;
 
   /* 码率：1280×720@30 用 4Mbps，1 分钟约 30MB */
   const VIDEO_BPS = 4_000_000;
@@ -220,7 +224,8 @@
         -webkit-tap-highlight-color: transparent;
       }
       /* 录像取景：等比缩放，完整可见，不裁切 */
-      .cam-page.is-video .cam-video { object-fit: contain; }
+      .cam-page.is-video .cam-video { object-fit: cover; }          /* iWuji：竖屏铺满 */
+      .cam-page.is-pc.is-video .cam-video { object-fit: contain; }  /* 电脑：16:9 横屏完整可见 */
       .cam-flash {
         position: absolute; inset: 0;
         background: #fff;
@@ -350,7 +355,7 @@
         statusBar: { immersive: true },
         render() {
           return `
-            <div class="cam-page">
+            <div class="cam-page ${isPC() ? 'is-pc' : 'is-mobile'}">
               <!-- 取景框：CSS 铺满页面；录像模式下 video 用 contain 等比完整可见 -->
               <div class="cam-stage" id="camStage">
                 <video class="cam-video" id="camVideo"
@@ -413,8 +418,8 @@
              取景框本身由 CSS 用 inset:0 铺满页面，不再靠 JS 量宽高。
              这里量 pageEl 而不是 root：root 是路由容器，可能带 padding。 */
           function stageAspect() {
-            if (mode === 'video') return VIDEO_ASPECT;
-
+            /* 录像：iWuji 固定 3:4 竖屏；电脑固定 16:9 横屏 */
+            if (mode === 'video') return isPC() ? VIDEO_ASPECT_16_9 : 3 / 4;
             const r = pageEl.getBoundingClientRect();
             let w = r.width;
             let h = r.height;
@@ -618,9 +623,9 @@
               const mime = pickRecorderMime(!!audio);
               if (!mime) throw new Error('当前浏览器不支持录像');
 
-              /* 录像固定 16:9 横屏（1280×720），等比 contain 不裁切。
-                 摄像头源不是 16:9 时，左右或上下补黑边。 */
-              const size = sizeForAspect(VIDEO_ASPECT, VIDEO_MAX_EDGE);
+              /* 录像比例跟随取景框，cover 铺满裁切、不留黑边。
+                 竖屏设备输出竖屏视频，所见即所得。 */
+              const size = sizeForAspect(stageAspect(), VIDEO_MAX_EDGE);
               const recW = size.w;
               const recH = size.h;
 
@@ -629,8 +634,13 @@
               const rc2d = recCanvasEl.getContext('2d');
               recDrawing = true;
 
-              /* 先画一帧，保证 captureStream 首帧不是空白 */
-              drawContain(rc2d, videoEl, recW, recH);
+              /* 先画一帧，保证 captureStream 首帧不是空白。
+                 iWuji：3:4 cover 铺满；电脑：16:9 contain 留黑边 */
+              const paintFrame = () => {
+                if (isPC()) drawContain(rc2d, videoEl, recW, recH);
+                else drawCover(rc2d, videoEl, recW, recH);
+              };
+              paintFrame();
 
               const canvasStream = recCanvasEl.captureStream(30);
               const tracks = [canvasStream.getVideoTracks()[0]];
@@ -766,8 +776,9 @@
                  这里用 recDrawing 标志控制，不用 recorder 是否存在做判断。 */
               const drawFrame = () => {
                 if (!recDrawing || disposed) return;
-                /* drawContain 自己会先铺黑底，不需要 clearRect */
-                if (drawContain(rc2d, videoEl, recW, recH) && watermark) {
+                /* iWuji：cover 铺满；电脑：contain 留黑边 */
+                paintFrame();
+                if (watermark) {
                   paintWatermark(rc2d, recW, recH);
                 }
                 recRAF = requestAnimationFrame(drawFrame);

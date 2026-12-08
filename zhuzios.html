@@ -1933,6 +1933,19 @@
 
         const MIN_W = 320, MIN_H = 220;
 
+        /* ★ 通知应用：承载它的窗口尺寸变了（拖拽缩放 / 最大化 / 初次打开）。
+           走 WujiApps.notifyResize → 应用对象的 onResize 钩子。 */
+        function notifyResize(win) {
+          if (!win || !win.bodyEl) return;
+          const detail = {
+            bundle: win.bundle,
+            width: win.bodyEl.clientWidth,
+            height: win.bodyEl.clientHeight,
+            source: 'zhuzios',
+          };
+          try { WujiApps.notifyResize?.(win.bundle, detail); } catch { }
+        }
+
         /* 卸载应用代码：降级回 meta + 清 loader 缓存。
            <script> 无法真正卸载，但丢掉注册对象里的函数引用后可被 GC 回收。
            单实例应用关窗时调用；下次 open 走 ensureLoaded 重新从 IDB 注入。 */
@@ -2000,6 +2013,14 @@
                 win.el.style.top = T + 'px';
                 win.el.style.width = W + 'px';
                 win.el.style.height = H + 'px';
+                /* ★ 电脑端窗口拖拽缩放：通知应用重排（rAF 节流） */
+                if (!win._rzPending) {
+                  win._rzPending = true;
+                  requestAnimationFrame(() => {
+                    win._rzPending = false;
+                    notifyResize(win);
+                  });
+                }
               }
               function end(ev) {
                 try { h.releasePointerCapture(ev.pointerId); } catch { }
@@ -2189,6 +2210,7 @@
 
           addTaskItem(win);
           focus(win);
+          requestAnimationFrame(() => notifyResize(win));
           return win;
         }
 
@@ -2267,6 +2289,7 @@
               height: win.prevRect.height + 'px',
             });
             win.maximized = false;
+            notifyResize(win);
           } else {
             win.prevRect = {
               left: win.el.offsetLeft,
@@ -2278,6 +2301,7 @@
               left: '0px', top: '0px', width: '100%', height: '100%',
             });
             win.maximized = true;
+            notifyResize(win);
           }
 
           if (maxBtn) {

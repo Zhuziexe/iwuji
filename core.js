@@ -130,6 +130,7 @@ window.WujiApps = (() => {
       styles: app.styles || '',
       onBoot: app.onBoot || null,
       onShutdown: app.onShutdown || null,
+      onResize: app.onResize || null,
       foreground: app.foreground || null,
       background: app.background || null,
       _src: app.src || app._src || '',
@@ -370,6 +371,17 @@ window.WujiApps = (() => {
       const app = installed.get(bundle) || builtin.get(bundle) || null;
       if (!app || app._metaOnly) return;
       safeInvoke(app.onShutdown, 'onShutdown:' + bundle);
+    },
+
+    /* ★ 宿主视口尺寸变化通知（wujios 窗口 resize / zhuzios 窗口拖拽缩放、最大化）。
+       调用应用的 onResize(detail) 钩子；detail = { bundle, width, height, source }。
+       常驻应用与 meta-only 占位同样可收到（视口变化与生命周期无关）。 */
+    notifyResize(bundle, detail) {
+      if (!bundle) return;
+      const app = installed.get(bundle) || builtin.get(bundle) || null;
+      if (!app || app._metaOnly) return;
+      const d = Object.assign({}, detail || {}, { bundle: bundle });
+      safeInvoke(() => app.onResize && app.onResize(d), 'onResize:' + bundle);
     },
 
     get isBooted() { return booted; },

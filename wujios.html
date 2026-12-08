@@ -3454,6 +3454,16 @@
       const w = desktopViewportEl.offsetWidth;
       desktopTrackEl.style.transition = 'none';
       desktopTrackEl.style.transform = `translateX(${-currentPage * w}px)`;
+      /* ★ 通知当前前台应用：宿主视口尺寸变了 → 应用对象的 onResize 钩子 */
+      if (S.currentBundle) {
+        const detail = {
+          bundle: S.currentBundle,
+          width: appScreens.clientWidth,
+          height: appScreens.clientHeight,
+          source: 'wujios',
+        };
+        try { WujiApps.notifyResize?.(S.currentBundle, detail); } catch { }
+      }
     });
     const HardwareUI = (() => {
       const hudEl = document.getElementById('hwVolumeHud');
