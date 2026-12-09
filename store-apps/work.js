@@ -109,7 +109,9 @@
   async function renderDocx(file, container) {
     await loadLib('mammoth');
 
-    const blob = await WujiFileSystem.read(file.path);
+    const blob = WujiFileSystem.readAny
+      ? await WujiFileSystem.readAny(file.path)
+      : await WujiFileSystem.read(file.path);
     if (!blob) throw new Error('文件不存在');
 
     if (blob.size > MAX_SIZE) {
@@ -139,7 +141,9 @@
   async function renderXlsx(file, container) {
     await loadLib('xlsx');
 
-    const blob = await WujiFileSystem.read(file.path);
+    const blob = WujiFileSystem.readAny
+      ? await WujiFileSystem.readAny(file.path)
+      : await WujiFileSystem.read(file.path);
     if (!blob) throw new Error('文件不存在');
 
     if (blob.size > MAX_SIZE) {

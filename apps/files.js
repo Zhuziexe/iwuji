@@ -20,50 +20,6 @@
     return isPC() && !isTouchModeOn();
   }
 
-  /* 探测「歧义容器」（webm/mp4/ogg）装的是音频还是视频：
-     videoWidth > 1 视为有视频轨。读不到就当音频。 */
-  function detectMediaKind(blob) {
-    return new Promise(resolve => {
-      let url = null;
-      let done = false;
-
-      const finish = (kind) => {
-        if (done) return;
-        done = true;
-        try { v.removeAttribute('src'); v.load(); } catch { }
-        if (url) { URL.revokeObjectURL(url); url = null; }
-        resolve(kind);
-      };
-
-      const v = document.createElement('video');
-      v.preload = 'metadata';
-      v.muted = true;
-      v.playsInline = true;
-      v.setAttribute('playsinline', '');
-
-      const to = setTimeout(() => finish('audio'), 4000);
-
-      v.addEventListener('loadedmetadata', () => {
-        clearTimeout(to);
-        finish(v.videoWidth > 1 && v.videoHeight > 1 ? 'video' : 'audio');
-      }, { once: true });
-
-      v.addEventListener('error', () => {
-        clearTimeout(to);
-        finish('audio');
-      }, { once: true });
-
-      try {
-        url = URL.createObjectURL(blob);
-        v.src = url;
-        v.load();
-      } catch {
-        clearTimeout(to);
-        finish('audio');
-      }
-    });
-  }
-
   /* ---------- 工具 ---------- */
   function fmtSize(bytes) {
     if (bytes < 1024) return bytes + ' B';
@@ -127,6 +83,37 @@
 
   const ICON_FILE_UNKNOWN = svgFile('#B0B0B0', '#9F9F9F',
     '<path d="M12.5 13 Q12.5 11 16 11 Q19.5 11 19.5 14 Q19.5 16 16 17.5 L16 19" stroke="white" stroke-width="1.8" stroke-linecap="round" fill="none"/><circle cx="16" cy="22" r="1" fill="white"/>');
+
+  /* 磁盘图标（Win11「这台电脑」风格：立体盘体 + 上方数据条）
+     用户盘：蓝色系；系统盘：深灰蓝 + 锁标，暗示只读 */
+  const ICON_DRIVE_USER = `<svg viewBox="0 0 32 32" width="28" height="28" fill="none">
+    <defs>
+      <linearGradient id="dfDu" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#7FA8F0"/><stop offset="1" stop-color="#3E6FD8"/>
+      </linearGradient>
+    </defs>
+    <rect x="3" y="8" width="26" height="17" rx="3.5" fill="url(#dfDu)"/>
+    <rect x="3" y="8" width="26" height="17" rx="3.5" stroke="#27509E" stroke-width="1.4"/>
+    <rect x="5.5" y="5.5" width="21" height="5" rx="2" fill="#9DBDF5" stroke="#27509E" stroke-width="1.2"/>
+    <rect x="6.5" y="17.5" width="10" height="2.6" rx="1.3" fill="#FFFFFF" opacity="0.85"/>
+    <circle cx="25" cy="19.2" r="2.1" fill="#E8F1FF"/>
+  </svg>`;
+
+  const ICON_DRIVE_SYSTEM = `<svg viewBox="0 0 32 32" width="28" height="28" fill="none">
+    <defs>
+      <linearGradient id="dfDs" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#8A9BB8"/><stop offset="1" stop-color="#4A5C7A"/>
+      </linearGradient>
+    </defs>
+    <rect x="3" y="8" width="26" height="17" rx="3.5" fill="url(#dfDs)"/>
+    <rect x="3" y="8" width="26" height="17" rx="3.5" stroke="#31415A" stroke-width="1.4"/>
+    <rect x="5.5" y="5.5" width="21" height="5" rx="2" fill="#B7C4D8" stroke="#31415A" stroke-width="1.2"/>
+    <rect x="6.5" y="17.5" width="8" height="2.6" rx="1.3" fill="#FFFFFF" opacity="0.8"/>
+    <!-- 锁标：只读语义 -->
+    <rect x="20.5" y="16.6" width="7" height="5.6" rx="1.4" fill="#FFD98A"/>
+    <path d="M22.2 16.6v-1.5a1.8 1.8 0 0 1 3.6 0v1.5" stroke="#8A6A20" stroke-width="1.3" fill="none"/>
+    <circle cx="24" cy="19.2" r="0.9" fill="#8A6A20"/>
+  </svg>`;
 
   /* ---------- 按钮图标 ---------- */
   const SVG_RENAME = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>`;
@@ -308,6 +295,12 @@
         line-height: 1.7;
       }
 
+      /* ---------- 根目录里的「卷」行（Win11 这台电脑风格） ---------- */
+      .fm-row--volume .fm-row__icon svg { width: 34px; height: 34px; }
+      .fm-row--volume .fm-row__name { font-weight: 700; }
+      .fm-row--volume .fm-row__meta { font-size: 16px; color: #8a93a4; }
+      .fm-row--volume[data-disabled="1"] { opacity: .45; cursor: not-allowed; }
+
       .fm-row {
         display: grid;
         grid-template-columns: 48px minmax(0,1fr) 60px auto auto;
@@ -353,96 +346,104 @@
       /* 移动端（含触屏的 iWuji）显示「...」按钮打开菜单 */
       .fm-row__more { display: inline-flex; }
       .fm-app.is-desktop .fm-row__more { display: none; }
-      /* 行内操作按钮：40×40 方，只显示 SVG 图标 */
+      /* 行内操作按钮：透明无边框，仅图标；hover/active 显示半透明灰背景 */
       .fm-row__btn {
         width: 40px; height: 40px; padding: 0;
-        border: 1px solid #e6e9ef; border-radius: 8px;
-        background: #fff; color: #5b6478;
+        border: 0; border-radius: 8px;
+        background: transparent; color: #5b6478;
         font: inherit;
         cursor: pointer;
         -webkit-tap-highlight-color: transparent;
         display: inline-flex; align-items: center; justify-content: center;
-        transition: background .12s, color .12s, border-color .12s;
+        transition: background .12s, color .12s;
       }
       .fm-row__btn svg { display: block; }
-      .fm-row__btn:hover {
-        background: #eaf0ff; border-color: #b9cdfb; color: #3a6ff0;
-      }
-      .fm-row__btn:active { background: #dde7fb; }
-      .fm-row__btn.fm-row__btn--danger:hover {
-        background: #fde8ef; border-color: #f7c1d3; color: #e0356b;
-      }
+      .fm-row__btn:hover { background: rgba(0,0,0,.06); color: #101828; }
+      .fm-row__btn:active { background: rgba(0,0,0,.11); }
+      .fm-row__btn.fm-row__btn--danger:hover { background: rgba(0,0,0,.06); color: #e0356b; }
 
       /* 移动端长按菜单 + 其他项目遮罩 */
       .fm-ctxmask { position:absolute; inset:0; z-index:40; background:transparent; }
-      .fm-ctxmenu { position:fixed; z-index:41; min-width:150px; padding:6px;
-        background:#fff; border-radius:12px; box-shadow:0 8px 30px rgba(0,0,0,.2); }
+      .fm-ctxmenu { position:fixed; z-index:41; min-width:150px; max-width:min(240px, 70vw); padding:6px;
+        background:#fff; border-radius:12px; box-shadow:0 8px 30px rgba(0,0,0,.2); box-sizing:border-box; }
+      .fm-ctxmenu .fm-ctxhead {
+        padding:8px 12px; font-size:16px; font-weight:700; color:var(--wj-text-dim);
+        overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+      }
       .fm-ctxitem { display:flex; align-items:center; gap:10px; width:100%; padding:12px 14px;
         border:0; border-radius:8px; background:transparent; color:var(--wj-text);
         font-size:var(--wj-fs-md); text-align:left; cursor:pointer; }
       .fm-ctxitem:active { background:#eaf0ff; }
       .fm-ctxitem--danger { color:#e0356b; }
 
-      /* ---------- 预览 ---------- */
-      .fm-preview {
+      /* ---------- 属性页 ---------- */
+      .fm-props {
         position: absolute; inset: 0;
         display: flex; flex-direction: column;
-        background: #101828; color: #fff;
+        background: #ffffff; color: #101828;
         padding-top: var(--statusbar-h, 0px);
         font-size: var(--wj-fs-md);
+        overflow: hidden;
       }
-      .fm-preview__head {
+      .fm-props__head {
         flex: 0 0 auto;
-        display: flex; align-items: center; gap: 12px;
-        padding: 12px 16px;
-        border-bottom: 1px solid rgba(255,255,255,.08);
-        font-size: var(--wj-fs-md);
+        display: flex; align-items: center;
+        padding: 14px 20px 10px;
+        border-bottom: 1px solid #e6e9ef;
       }
-      .fm-preview__btn {
-        height: 40px; padding: 0 16px;
-        border: 1px solid rgba(255,255,255,.15); border-radius: 8px;
-        background: rgba(255,255,255,.06); color: #fff;
-        font: inherit; font-size: var(--wj-fs-md);
-        cursor: pointer;
-        -webkit-tap-highlight-color: transparent;
-        transition: background .12s;
-      }
-      .fm-preview__btn:hover { background: rgba(255,255,255,.12); }
-      .fm-preview__btn:active { background: rgba(255,255,255,.18); }
-
-      .fm-preview__name {
-        flex: 1 1 auto; min-width: 0;
-        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-        font-size: var(--wj-fs-md);
-      }
-
-      .fm-preview__body {
+      .fm-props__title { font-size: var(--wj-fs-lg); font-weight: 700; }
+      .fm-props__body {
         flex: 1 1 auto; min-height: 0;
-        display: flex; align-items: center; justify-content: center;
-        overflow: auto;
+        overflow-y: auto; padding: 8px 12px 24px;
+        -webkit-overflow-scrolling: touch;
       }
-      .fm-preview__body img,
-      .fm-preview__body video {
-        max-width: 100%; max-height: 100%; display: block;
+      .fm-props__hint { padding: 40px; text-align: center; color: #8a93a4; }
+      .fm-props__row {
+        display: grid;
+        grid-template-columns: 96px minmax(0, 1fr);
+        gap: 12px; align-items: start;
+        padding: 12px 8px;
+        border-bottom: 1px solid #f0f2f6;
       }
-      .fm-preview__body iframe {
-        width: 100%; height: 100%; border: 0; background: #fff;
+      .fm-props__k { color: #5b6478; font-size: var(--wj-fs-md); }
+      .fm-props__v {
+        min-width: 0; word-break: break-all;
+        font-size: var(--wj-fs-md); color: #101828;
       }
-      .fm-preview__body pre {
-        margin: 0; padding: 20px; width: 100%; height: 100%;
-        overflow: auto; color: #e9ecf2; background: #0f1116;
-        font-family: ui-monospace, Menlo, Consolas, monospace;
-        font-size: var(--wj-fs-md);
-        line-height: 1.6; white-space: pre-wrap;
-        word-break: break-word;
+      /* 文件名：自动换行，完整显示（不再需要横向拖动） */
+      .fm-props__v.is-name {
+        white-space: normal; overflow-wrap: anywhere; word-break: break-all;
       }
 
-      .fm-preview__hint {
-        padding: 40px;
-        text-align: center;
-        color: #8a93a4;
+      /* 电脑端行内「属性」按钮：与其它行内按钮同款（透明无边框），内嵌圆圈 i */
+      .fm-props-btn {
+        flex: 0 0 auto; width: 40px; height: 40px; padding: 0;
+        border: 0; border-radius: 8px;
+        background: transparent; color: #5b6478;
+        font: inherit; cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+        display: inline-flex; align-items: center; justify-content: center;
+        transition: background .12s, color .12s;
+      }
+      .fm-props-btn:hover { background: rgba(0,0,0,.06); color: #101828; }
+      .fm-props-btn:active { background: rgba(0,0,0,.11); }
+      /* 内层圆圈 */
+      .fm-props-btn i {
+        width: 22px; height: 22px; border-radius: 50%;
+        border: 1.5px solid currentColor;
+        display: inline-flex; align-items: center; justify-content: center;
+        font-style: normal; font-size: 13px; font-weight: 700; line-height: 1;
+        box-sizing: border-box;
+      }
+
+      /* ---------- 属性页 ---------- */
+      .fm-props {
+        position: absolute; inset: 0;
+        display: flex; flex-direction: column;
+        background: #ffffff; color: #101828;
+        padding-top: var(--statusbar-h, 0px);
         font-size: var(--wj-fs-md);
-        line-height: 1.7;
+        overflow: hidden;
       }
     `,
 
@@ -508,16 +509,36 @@
           const mkdirBtn = root.querySelector('#fmMkdirBtn');
           const pasteBtn = root.querySelector('#fmPasteBtn');
 
-          let currentPath = ctx.data?.path || [];
+          /* ★ 统一虚拟路径（绝对）：
+               []                              → 根（这台电脑）：显示「用户」「系统」两个卷
+               ['files', ...]                  → 用户分区 /files
+               ['system', ...]                 → 系统分区 /system（只读）
+             根也是一个普通文件夹，面包屑：根目录 › 系统 › AppData › ... */
+          let curPath = [];
+
+          const volumeOf = () => (curPath[0] === 'system' ? 'system' : (curPath[0] === 'files' ? 'files' : null));
+          const isSystem = () => volumeOf() === 'system';
+          const isReadOnly = () => isSystem();
+          const isAtRoot = () => curPath.length === 0;
+
+          /* 当前卷内的相对路径（去掉 files/system 前缀） */
+          const relPath = () => (volumeOf() ? curPath.slice(1) : []);
+
           let copiedEntry = null;        /* 复制的文件/文件夹（粘贴用） */
           let ctxMenu = null;            /* 长按弹出的菜单元素 */
           let ctxMask = null;            /* 长按菜单的遮罩 */
           let longTimer = null;          /* 长按计时器 */
           let longRow = null;
 
-          /* 返回手势：菜单打开时拦截返回、收回菜单 */
+          /* 系统分区任何写操作 → 统一「拒绝访问」弹窗 */
+          async function denyWrite() {
+            await showAlert('错误', '拒绝访问');
+          }
+
+          /* 返回手势：菜单打开时拦截返回、收回菜单；子目录先回上一级 */
           function onBack() {
             if (ctxMenu) { closeCtxMenu(); return false; }
+            if (!isAtRoot()) { goUp(); return false; }
             return true;
           }
           filesBackHandler = onBack;
@@ -536,7 +557,7 @@
             ctxMask.className = 'fm-ctxmask';
             ctxMenu = document.createElement('div');
             ctxMenu.className = 'fm-ctxmenu';
-            let html = `<div style="padding:8px 12px;font-size:16px;color:var(--wj-text-dim);font-weight:700">${escapeHtml(title)}</div>`;
+            let html = `<div class="fm-ctxhead">${escapeHtml(title)}</div>`;
             Object.keys(actions).forEach(label => {
               const danger = label === '删除' ? ' fm-ctxitem--danger' : '';
               html += `<button class="fm-ctxitem${danger}" data-label="${escapeHtml(label)}" type="button">${escapeHtml(label)}</button>`;
@@ -573,27 +594,45 @@
           }
 
           function updateUpBtn() {
-            upBtn.disabled = currentPath.length === 0;
+            upBtn.disabled = isAtRoot();
+            /* 系统分区：所有写操作按钮禁用 */
+            const ro = isReadOnly();
+            uploadBtn.disabled = ro || isAtRoot();
+            mkdirBtn.disabled = ro || isAtRoot();
+            pasteBtn.disabled = ro || isAtRoot() ? true : !copiedEntry;
           }
 
           function goUp() {
-            if (!currentPath.length) return;
-            currentPath = currentPath.slice(0, -1);
+            if (isAtRoot()) return;
+            curPath = curPath.slice(0, -1);
             render();
           }
 
+          /* 面包屑：根目录 › 系统 › AppData …（根也是普通可点文件夹） */
+          function crumbLabels() {
+            const out = [{ label: '根目录', path: [] }];
+            if (curPath.length === 0) return out;
+            curPath.forEach((seg, i) => {
+              out.push({
+                label: seg === 'files' ? '用户' : (seg === 'system' ? '系统' : seg),
+                path: curPath.slice(0, i + 1),
+              });
+            });
+            return out;
+          }
+
           function renderPath() {
-            const parts = ['根目录', ...currentPath];
-            pathEl.innerHTML = parts.map((p, i) => {
-              const last = i === parts.length - 1;
+            const crumbs = crumbLabels();
+            pathEl.innerHTML = crumbs.map((c, i) => {
+              const last = i === crumbs.length - 1;
               return last
-                ? `<span>${escapeHtml(p)}</span>`
-                : `<a class="fm-crumb" data-idx="${i}">${escapeHtml(p)}</a>
+                ? `<span>${escapeHtml(c.label)}</span>`
+                : `<a class="fm-crumb" data-idx="${i}">${escapeHtml(c.label)}</a>
                    <span class="fm-sep">›</span>`;
             }).join('');
             pathEl.querySelectorAll('.fm-crumb').forEach(a => {
               a.onclick = () => {
-                currentPath = currentPath.slice(0, Number(a.dataset.idx));
+                curPath = crumbs[Number(a.dataset.idx)].path.slice();
                 render();
               };
             });
@@ -635,22 +674,54 @@
             }
           }
 
+          /* ---------- 根：这台电脑（两个卷，像普通文件夹项） ---------- */
+          function rootsAsItems() {
+            const sysOk = !!window.AppData;
+            return [
+              { name: '用户', kind: 'dir', volume: 'files' },
+              { name: '系统', kind: 'dir', volume: 'system', disabled: !sysOk },
+            ];
+          }
+
           async function render() {
             updateUpBtn();
             renderPath();
+
             listEl.innerHTML = '<div class="fm-empty">加载中…</div>';
 
-            let items = [];
-            try {
-              items = await WujiFileSystem.list(currentPath);
-            } catch (e) {
-              listEl.innerHTML = '<div class="fm-empty">读取失败</div>';
-              console.error(e);
+            /* 根目录：两个卷，极简——只有图标 + 名称，没有空按钮、没有路径提示 */
+            if (isAtRoot()) {
+              listEl.innerHTML = rootsAsItems().map(it => `
+                <div class="fm-row fm-row--volume" data-name="${escapeHtml(it.name)}" data-kind="dir" data-volume="${it.volume}" ${it.disabled ? 'data-disabled="1"' : ''}>
+                  <span class="fm-row__icon">${it.volume === 'files' ? ICON_DRIVE_USER : ICON_DRIVE_SYSTEM}</span>
+                  <span class="fm-row__name">${escapeHtml(it.name)}</span>
+                </div>`).join('');
               return;
             }
 
+            let items = [];
+            if (isSystem()) {
+              try {
+                items = await window.AppData.systemDir(relPath()).list();
+              } catch (e) {
+                listEl.innerHTML = '<div class="fm-empty">读取失败</div>';
+                console.error(e);
+                return;
+              }
+            } else {
+              try {
+                items = await WujiFileSystem.list(relPath());
+              } catch (e) {
+                listEl.innerHTML = '<div class="fm-empty">读取失败</div>';
+                console.error(e);
+                return;
+              }
+            }
+
             if (!items.length) {
-              listEl.innerHTML = `
+              listEl.innerHTML = isReadOnly()
+                ? '<div class="fm-empty">空文件夹</div>'
+                : `
                 <div class="fm-empty">
                   空文件夹<br>
                   <span style="font-size:16px">点"上传文件"或"新建文件夹"开始</span>
@@ -658,21 +729,25 @@
               return;
             }
 
+            const ro = isReadOnly();
             listEl.innerHTML = items.map(it => {
               const isDir = it.kind === 'dir';
               const icon = isDir ? dirIcon(it.name) : iconFor(WujiFileSystem.kindOf(it.name));
               const meta = isDir ? '' : fmtSize(it.size);
+              /* 系统分区：只保留「更多」里可查看的项，行内不显示写操作。
+                 属性按钮（圆圈 i）无论是否只读都显示——它只是查看。 */
+              const acts = (ro ? '' : `
+                    ${isDir ? '' : `<button data-act="share" class="fm-row__btn" type="button" aria-label="分享" title="分享">${SVG_SHARE}</button>`}
+                    <button data-act="rename" class="fm-row__btn" type="button" aria-label="重命名" title="重命名">${SVG_RENAME}</button>
+                    ${isDir ? '' : `<button data-act="copy" class="fm-row__btn" type="button" aria-label="复制" title="复制">${SVG_COPY}</button>`}
+                    <button data-act="delete" class="fm-row__btn fm-row__btn--danger" type="button" aria-label="删除" title="删除">${SVG_DELETE}</button>
+              `) + `<button data-act="props" class="fm-props-btn" type="button" aria-label="属性" title="属性"><i>i</i></button>`;
               return `
                 <div class="fm-row" data-name="${escapeHtml(it.name)}" data-kind="${it.kind}">
                   <span class="fm-row__icon">${icon}</span>
                   <span class="fm-row__name">${escapeHtml(it.name)}</span>
                   <span class="fm-row__meta">${meta}</span>
-                  <span class="fm-row__acts">
-                    ${isDir ? '' : `<button data-act="share" class="fm-row__btn" type="button" aria-label="分享" title="分享">${SVG_SHARE}</button>`}
-                    <button data-act="rename" class="fm-row__btn" type="button" aria-label="重命名" title="重命名">${SVG_RENAME}</button>
-                    ${isDir ? '' : `<button data-act="copy" class="fm-row__btn" type="button" aria-label="复制" title="复制">${SVG_COPY}</button>`}
-                    <button data-act="delete" class="fm-row__btn fm-row__btn--danger" type="button" aria-label="删除" title="删除">${SVG_DELETE}</button>
-                  </span>
+                  <span class="fm-row__acts">${acts}</span>
                   <button data-act="more" class="fm-row__btn fm-row__more" type="button" aria-label="更多" title="更多">⋯</button>
                 </div>`;
             }).join('');
@@ -686,21 +761,37 @@
           function infoOf(row) {
             const name = row.dataset.name;
             const kind = row.dataset.kind;
-            return { name, kind, full: [...currentPath, name], isDir: kind === 'dir' };
+            const volume = row.dataset.volume || null;
+            return { name, kind, volume, full: [...curPath, name], isDir: kind === 'dir' };
           }
+
           function openItem(info) {
-            if (info.isDir) { currentPath = info.full; render(); return; }
-            const file = { path: info.full, name: info.name };
+            /* 根目录里的卷：进入 /files 或 /system */
+            if (info.volume) {
+              if (info.volume === 'system' && !window.AppData) return;
+              curPath = [info.volume];
+              render();
+              return;
+            }
+            if (info.isDir) { curPath = info.full; render(); return; }
+
+            /* ★ 统一用「卷外绝对路径」交给打开方式解析：
+               ['files', ...] 或 ['system', ...]。
+               WujiFileSystem 内部会规范化，只读应用（role:viewer）也能读系统文件。
+               系统分区不提供任何写入口，仅受支持的应用只读打开。 */
+            const file = { path: info.full, name: info.name, readOnly: isSystem() };
             if (window.WujiFileOpener) {
               WujiFileOpener.open(file).catch(e => console.error('[files] open failed', e));
             } else {
               showNoHandler(file);
             }
           }
+
           async function doShare(info) {
+            if (isReadOnly()) { await denyWrite(); return; }
             if (info.isDir) { try { WujiToast?.show?.('请选择文件'); } catch {} return; }
             try {
-              const file = await WujiFileSystem.read(info.full);
+              const file = await WujiFileSystem.read(relPath().concat(info.name));
               if (!file) return;
               WujiShare?.open([file], ctx);
             } catch (err) {
@@ -708,19 +799,29 @@
               try { WujiToast?.show?.('读取文件失败'); } catch {}
             }
           }
+
           function doCopy(info) {
-            copiedEntry = { path: info.full, name: info.name, kind: info.kind, isDir: info.isDir };
+            if (isReadOnly()) { denyWrite(); return; }
+            /* 存「卷内相对路径」（去掉 files 前缀），与 WujiFileSystem 的接口一致 */
+            copiedEntry = {
+              path: relPath().concat(info.name),
+              name: info.name, kind: info.kind, isDir: info.isDir,
+            };
             pasteBtn.disabled = false;
             try { WujiToast?.show?.(`已复制「${info.name}」`); } catch {}
           }
+
           async function doRename(info) {
+            if (isReadOnly()) { await denyWrite(); return; }
             const nn = await showPrompt('重命名', info.name, '确定', '输入新名称');
             if (nn == null || !nn || nn === info.name) return;
-            try { await WujiFileSystem.rename(info.full, nn); }
+            try { await WujiFileSystem.rename(relPath().concat(info.name), nn); }
             catch (err) { await showAlert('重命名失败', err && err.message ? err.message : String(err)); }
             render();
           }
+
           async function doDelete(info) {
+            if (isReadOnly()) { await denyWrite(); return; }
             const tip = info.isDir
               ? `删除文件夹「${info.name}」及其全部内容？`
               : `删除「${info.name}」？`;
@@ -728,9 +829,18 @@
               info.isDir ? '删除文件夹' : '删除文件', tip, '删除', true
             );
             if (!ok) return;
-            try { await WujiFileSystem.remove(info.full); }
+            try { await WujiFileSystem.remove(relPath().concat(info.name)); }
             catch (err) { await showAlert('删除失败', err && err.message ? err.message : String(err)); }
             render();
+          }
+
+          /* 属性页：只读查看，不涉及写权限 */
+          function doProps(info) {
+            ctx.push('props', {
+              path: info.full,
+              name: info.name,
+              isDir: info.isDir,
+            });
           }
 
           listEl.addEventListener('click', e => {
@@ -745,16 +855,25 @@
               else if (act === 'copy') doCopy(info);
               else if (act === 'rename') doRename(info);
               else if (act === 'delete') doDelete(info);
+              else if (act === 'props') doProps(info);
               else if (act === 'more') {
                 const r = actBtn.getBoundingClientRect();
                 longRow = row;
                 const actions = {};
-                if (!info.isDir) {
-                  actions['分享'] = () => doShare(info);
-                  actions['复制'] = () => doCopy(info);
+                if (isReadOnly()) {
+                  /* 系统区：任何修改都直接提示拒绝访问 */
+                  actions['重命名'] = () => denyWrite();
+                  actions['删除'] = () => denyWrite();
+                  actions['复制'] = () => denyWrite();
+                } else {
+                  if (!info.isDir) {
+                    actions['分享'] = () => doShare(info);
+                    actions['复制'] = () => doCopy(info);
+                  }
+                  actions['重命名'] = () => doRename(info);
+                  actions['删除'] = () => doDelete(info);
                 }
-                actions['重命名'] = () => doRename(info);
-                actions['删除'] = () => doDelete(info);
+                actions['属性'] = () => doProps(info);
                 showCtxMenu(r.left, r.bottom + 4, info.name, actions);
               }
               return;
@@ -771,7 +890,10 @@
 
           upBtn.onclick = () => goUp();
 
-          uploadBtn.onclick = () => input.click();
+          uploadBtn.onclick = () => {
+            if (isReadOnly()) { denyWrite(); return; }
+            input.click();
+          };
 
           input.onchange = async () => {
             const files = Array.from(input.files || []);
@@ -807,7 +929,7 @@
             const failures = [];
             for (const f of uploadable) {
               try {
-                await WujiFileSystem.add(currentPath, f);
+                await WujiFileSystem.add(relPath(), f);
               } catch (e) {
                 console.error('[fs] upload failed', f.name, e);
                 failures.push({ name: f.name, error: e });
@@ -825,12 +947,13 @@
           };
 
           mkdirBtn.onclick = async () => {
+            if (isReadOnly()) { await denyWrite(); return; }
             const name = await showPrompt(
               '新建文件夹', '新建文件夹', '创建', '输入文件夹名称'
             );
             if (!name) return;
             try {
-              await WujiFileSystem.mkdir(currentPath, name);
+              await WujiFileSystem.mkdir(relPath(), name);
             } catch (e) {
               await showAlert('创建失败', e && e.message ? e.message : String(e));
             }
@@ -839,9 +962,10 @@
 
           /* 粘贴：文件直接 read+add；文件夹递归 walkAll+mkdir+add */
           pasteBtn.onclick = async () => {
+            if (isReadOnly()) { await denyWrite(); return; }
             if (!copiedEntry) return;
             const src = copiedEntry.path;
-            const destParent = currentPath;
+            const destParent = relPath();
             if (src.length && destParent.join('/') === src.slice(0, -1).join('/')) {
               try { WujiToast?.show?.('不能粘贴到原位置'); } catch {}
               return;
@@ -886,20 +1010,19 @@
         },
       },
 
-      /* ---------- 预览（无返回按钮） ---------- */
-      preview: {
-        name: 'preview',
+      /* ---------- 属性页 ---------- */
+      props: {
+        name: 'props',
 
         render(routeCtx) {
-          const path = routeCtx.data?.path || [];
-          const name = path[path.length - 1] || '文件';
+          const name = routeCtx.data?.name || '属性';
           return `
-            <div class="fm-preview">
-              <div class="fm-preview__head">
-                <span class="fm-preview__name">${escapeHtml(name)}</span>
-                <button class="fm-preview__btn" id="fmPreviewDownload" type="button">下载</button>              </div>
-              <div class="fm-preview__body" id="fmPreviewBody">
-                <div class="fm-preview__hint">加载中…</div>
+            <div class="fm-props">
+              <div class="fm-props__head">
+                <span class="fm-props__title">属性</span>
+              </div>
+              <div class="fm-props__body" id="fmPropsBody">
+                <div class="fm-props__hint">加载中…</div>
               </div>
             </div>
           `;
@@ -907,71 +1030,117 @@
 
         mount(root, ctx) {
           const path = ctx.data?.path || [];
-          const name = path[path.length - 1] || '';
-          const bodyEl = root.querySelector('#fmPreviewBody');
-          let objectURL = null;
+          const name = ctx.data?.name || path[path.length - 1] || '';
+          const isDir = !!ctx.data?.isDir;
+          const bodyEl = root.querySelector('#fmPropsBody');
 
-          root.querySelector('#fmPreviewDownload').onclick = () => {
-            WujiFileSystem.download(path);
-          };
+          function typeLabel(n, dir) {
+            if (dir) return '文件夹';
+            const i = n.lastIndexOf('.');
+            if (i <= 0 || i === n.length - 1) return '文件';
+            const ext = n.slice(i + 1).toUpperCase();
+            return ext + ' 文件';
+          }
+
+          function fmtTime(ms) {
+            if (!ms) return '—';
+            try {
+              const d = new Date(ms);
+              const p = x => String(x).padStart(2, '0');
+              return `${d.getFullYear()}/${p(d.getMonth() + 1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+            } catch { return '—'; }
+          }
+
+          function fmtSize(n) {
+            if (n == null) return '—';
+            if (n < 1024) return n + ' B';
+            if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+            if (n < 1073741824) return (n / 1048576).toFixed(1) + ' MB';
+            return (n / 1073741824).toFixed(2) + ' GB';
+          }
+
+          function rootLabel() {
+            return path[0] === 'system' ? '系统' : '用户';
+          }
 
           async function load() {
-            const file = await WujiFileSystem.read(path);
-            if (!file) {
-              bodyEl.innerHTML = '<div class="fm-preview__hint">文件不存在</div>';
-              return;
-            }
+            let size = null, mtime = null;
 
-            let kind = WujiFileSystem.kindOf(name);
-
-            /* 容器的音频/视频歧义交给内容探测 */
-            if (kind === 'media') {
-              kind = await detectMediaKind(file);
-            }
-
-            if (kind === 'image') {
-              objectURL = URL.createObjectURL(file);
-              bodyEl.innerHTML = `<img src="${objectURL}" alt="">`;
-              return;
-            }
-
-            if (kind === 'video') {
-              objectURL = URL.createObjectURL(file);
-              bodyEl.innerHTML = `<video src="${objectURL}" controls autoplay playsinline></video>`;
-              return;
-            }
-
-            if (kind === 'audio') {
-              objectURL = URL.createObjectURL(file);
-              bodyEl.innerHTML = `<audio src="${objectURL}" controls autoplay></audio>`;
-              return;
-            }
-
-            if (kind === 'text') {
-              try {
-                const text = await file.text();
-                const pre = document.createElement('pre');
-                pre.textContent = text;
-                bodyEl.innerHTML = '';
-                bodyEl.appendChild(pre);
-              } catch {
-                bodyEl.innerHTML = '<div class="fm-preview__hint">无法读取文本</div>';
+            try {
+              if (isDir) {
+                /* 文件夹：递归累加文件大小，取最近修改时间 */
+                const all = path[0] === 'system'
+                  ? (window.AppData ? await window.AppData.systemDir(path.slice(1)).walkAll() : [])
+                  : await WujiFileSystem.walkAll(path);
+                const files = all.filter(e => e.kind === 'file');
+                size = files.reduce((s, e) => s + (Number(e.size) || 0), 0);
+                mtime = all.reduce((m, e) => Math.max(m, Number(e.mtime) || 0), 0) || null;
+              } else {
+                /* 文件：readAny 内部按卷分派（files / system） */
+                const parent = path.slice(0, -1);
+                let f = null;
+                try {
+                  f = await WujiFileSystem.readAny(path);
+                } catch (e) {
+                  console.warn('[files] props readAny failed', path, e);
+                }
+                if (f) {
+                  size = Number(f.size);
+                  mtime = Number(f.lastModified) || null;
+                } else {
+                  /* 兜底：直接读失败时，列出父目录按名字匹配拿 size/mtime */
+                  try {
+                    const list = path[0] === 'system'
+                      ? await window.AppData.systemDir(parent.slice(1)).list()
+                      : await WujiFileSystem.list(parent);
+                    const hit = list.find(x => x.name === name && x.kind === 'file');
+                    if (hit) { size = Number(hit.size); mtime = Number(hit.mtime) || null; }
+                  } catch (e) {
+                    console.warn('[files] props fallback list failed', parent, e);
+                  }
+                }
               }
-              return;
+            } catch (e) {
+              console.warn('[files] props load failed', path, e);
             }
 
-            bodyEl.innerHTML = `
-              <div class="fm-preview__hint">
-                无法预览此类型文件<br>
-                <span style="font-size:12px">点"下载"在本地打开</span>
-              </div>`;
+            /* 位置：显示真实目录 /files/... 或 /system/... */
+            const dirSegs = isDir ? path : path.slice(0, -1);
+            const location = '/' + dirSegs.join('/');
+
+            /* 大小：文件夹显示「合计 + 项数」 */
+            let sizeText = '—';
+            if (size != null) {
+              sizeText = fmtSize(size);
+              if (isDir) {
+                let count = 0;
+                try {
+                  const all = path[0] === 'system'
+                    ? (window.AppData ? await window.AppData.systemDir(path.slice(1)).walkAll() : [])
+                    : await WujiFileSystem.walkAll(path);
+                  count = all.length;
+                } catch (e) { }
+                if (count) sizeText += `（共 ${count} 项）`;
+              }
+            }
+
+            const rows = [
+              { k: '名称', v: name, multiline: true },
+              { k: '类型', v: typeLabel(name, isDir) },
+              { k: '位置', v: location },
+              { k: '大小', v: sizeText },
+              { k: '修改时间', v: fmtTime(mtime) },
+            ];
+
+            bodyEl.innerHTML = rows.map(r => `
+              <div class="fm-props__row">
+                <span class="fm-props__k">${escapeHtml(r.k)}</span>
+                <span class="fm-props__v ${r.multiline ? 'is-name' : ''}">${escapeHtml(String(r.v))}</span>
+              </div>
+            `).join('');
           }
 
           load();
-
-          return () => {
-            if (objectURL) { URL.revokeObjectURL(objectURL); objectURL = null; }
-          };
         },
       },
     },

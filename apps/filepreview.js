@@ -266,7 +266,10 @@
 
             let blob;
             try {
-              blob = await WujiFileSystem.read(file.path);
+              /* ★ 统一入口：支持 /files 与 /system 的卷外绝对路径 */
+              blob = WujiFileSystem.readAny
+                ? await WujiFileSystem.readAny(file.path)
+                : await WujiFileSystem.read(file.path);
             } catch (e) {
               console.warn('[filepreview] read failed', e);
               if (myToken === loadToken) showHint('读取失败');

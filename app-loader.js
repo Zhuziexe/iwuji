@@ -11,6 +11,7 @@
 window.WujiAppLoader = (() => {
   const cache = new Map();     // url -> Promise
   const scriptEls = new Map(); // url -> <script>
+  const blobUrls = new Map();  // url -> blobUrl（应用被杀时才 revoke）
 
   function srcPrefix(src) {
     return String(src || '').split(/[?#]/)[0];
@@ -18,6 +19,22 @@ window.WujiAppLoader = (() => {
 
   const isIdb = src => String(src || '').startsWith('idb://');
   const idbBundle = src => String(src || '').replace(/^idb:\/\//, '').split(/[?#]/)[0];
+
+  /* ★ 同一 url 再次加载前，先摘掉上一次的 <script> 节点。
+     否则 invalidate → 重新 load 的循环会在 <head> 里堆积多个 blob 脚本，
+     既难排查也在泄漏节点。 */
+  function detachScript(url) {
+    const old = scriptEls.get(url);
+    if (old && old.parentNode) {
+      try { old.parentNode.removeChild(old); } catch { }
+    }
+    scriptEls.delete(url);
+    const bu = blobUrls.get(url);
+    if (bu) {
+      try { URL.revokeObjectURL(bu); } catch { }
+      blobUrls.delete(url);
+    }
+  }
 
   /**
    * 统一用 version 作为缓存键。idb 和 URL 都带 ?v=version：
@@ -31,28 +48,41 @@ window.WujiAppLoader = (() => {
     return `${prefix}?v=${encodeURIComponent(version)}`;
   }
 
+  /* ★ blob 生命周期：
+     脚本一旦 onload（= 已解析执行完），代码就已经进入内存（registerInstalled
+     里的路由/闭包都持有引用），blob URL 再没有任何用处 → onload 里立即 revoke。
+     这样 Sources 里只会短暂出现 blob 条目，之后并入 VM 区，不会越积越多。
+     （保留 blobUrls 仅为 onerror 回滚与调试统计。） */
   async function loadFromIdb(bundle, url) {
     const rec = await WujiAppCode.get(bundle);
     if (!rec || !rec.code) throw new Error('IDB 中不存在应用代码: ' + bundle);
 
+    detachScript(url);
+
     const blobUrl = URL.createObjectURL(
       new Blob([rec.code], { type: 'text/javascript' })
     );
+    blobUrls.set(url, blobUrl);
 
     return new Promise((resolve, reject) => {
       const s = document.createElement('script');
       s.src = blobUrl;
       s.async = true;
-      s.onload = () => { URL.revokeObjectURL(blobUrl); resolve(); };
+      /* 执行完：移除节点 + 立即 revoke blob。
+         已经执行过的代码不受 revoke 影响（不依赖 URL 再次拉取）。 */
+      const cleanup = () => {
+        if (s.parentNode) { try { s.parentNode.removeChild(s); } catch { } }
+        if (scriptEls.get(url) === s) scriptEls.delete(url);
+        try { URL.revokeObjectURL(blobUrl); } catch { }
+        blobUrls.delete(url);
+      };
+      s.onload = () => { cleanup(); resolve(); };
       s.onerror = () => {
-        URL.revokeObjectURL(blobUrl);
+        cleanup();
         cache.delete(url);
-        scriptEls.delete(url);
         reject(new Error('执行失败: ' + bundle));
       };
       document.head.appendChild(s);
-      /* ★ key 与 cache 统一：用带 ?v= 的完整 url，
-         避免同 bundle 多次加载时 <script> 引用互相覆盖、旧节点泄漏在 head。 */
       scriptEls.set(url, s);
     });
   }
@@ -90,11 +120,9 @@ window.WujiAppLoader = (() => {
     },
 
     /**
-     * 让某个 src 的缓存失效：清 cache + 移除 <head> 里所有同 src 的 <script> 节点。
-     * 不再有 generation / bump —— version 变化自然产生新 URL：
-     *   · 退出应用重开（noBump 语义已无意义，保留 opts 兼容旧调用）：同一个 ?v=version
-     *     重新注入即可，代码没变就不会重新下载。
-     *   · installer 更新：catalog version 变化 → 新 URL → 新代码生效。
+     * 让某个 src 的缓存失效：清 cache + 摘除残留 <script> 节点。
+     * 这是「应用被杀」路径：清掉 cache 后，下次打开会重新从 IDB 注入执行。
+     * （blob URL 已在脚本执行完时立即 revoke，这里只需兜底清理未完成的加载。）
      */
     invalidate(src, opts = {}) {
       const prefix = srcPrefix(src);
@@ -114,7 +142,20 @@ window.WujiAppLoader = (() => {
           hit = true;
         }
       }
+      /* 兜底：极少数情况下 blob 还没来得及 revoke（加载中被杀） */
+      for (const [key, bu] of [...blobUrls.entries()]) {
+        if (srcPrefix(key) === prefix) {
+          try { URL.revokeObjectURL(bu); } catch { }
+          blobUrls.delete(key);
+          hit = true;
+        }
+      }
       return hit;
+    },
+
+    /* 调试用：当前仍驻留的 blob（正常应为空数组，脚本执行完即回收） */
+    debugBlobs() {
+      return [...blobUrls.entries()].map(([url, blobUrl]) => ({ url, blobUrl }));
     },
 
     isIdb,

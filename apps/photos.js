@@ -55,6 +55,24 @@
     return `${m}:${String(s).padStart(2, '0')}`;
   }
 
+  /* ---------- 系统音量 ----------
+     约定和 store-apps/catchstars.js 的 readVolume()、store-apps/piano.js 一致：
+     HardwareUI → WujiControlCenter → Store('wujios.volume')，返回 0..100。 */
+  function clampVolume(v) {
+    const n = Number(v);
+    if (!isFinite(n)) return 60;
+    return Math.max(0, Math.min(100, n));
+  }
+
+  function readVolume() {
+    try {
+      if (window.HardwareUI?.getVolume) return clampVolume(HardwareUI.getVolume());
+      if (window.WujiControlCenter?.getVolume) return clampVolume(WujiControlCenter.getVolume());
+      if (window.Store) return clampVolume(Store.get('wujios.volume', 60));
+    } catch { }
+    return 60;
+  }
+
   /* ---------- 视频封面缓存 ----------
      滚动出屏再滚回来时会重建 cell；若每次都重读整个视频文件解出首帧，
      滚动会很卡。这里按「文件名 + mtime + size」缓存 dataURL，不占 blob URL。
@@ -1046,8 +1064,10 @@
             <div class="ph-detail" id="phDetail">
               <div class="ph-detail__stage" id="phStage">
                 <img class="ph-detail__img" id="phImg" alt="">
+                <!-- 不再硬编码 muted：声音由 doPlay() 在用户手势里解除静音，
+                     失败时（NotAllowedError）才降级为静音播放 -->
                 <video class="ph-detail__video" id="phVideo"
-                       playsinline webkit-playsinline preload="metadata" muted></video>
+                       playsinline webkit-playsinline preload="metadata"></video>
               </div>
 
               <!-- 预览模式：视频中央播放按钮，提示可播放 -->
@@ -1243,8 +1263,37 @@
             paintProgress();
           }
 
+          /* ---------- 音量 ----------
+             视频音量跟随系统音量：0..100 → 0..1（和 music.js/radio.js 一样
+             用 Store('wujios.volume')；这里优先取 HardwareUI/控制中心的实时值）。 */
+          function applyVolume() {
+            try { videoEl.volume = clampVolume(readVolume()) / 100; } catch { }
+          }
+          function onCcVolumeChange() {
+            applyVolume();
+          }
+          window.addEventListener('wuji:cc-volume-change', onCcVolumeChange);
+          /* 页面载入时先对齐一次，避免用元素默认的 1.0 播放 */
+          applyVolume();
+
           async function doPlay() {
-            try { await videoEl.play(); } catch (e) { console.warn('[photos] play failed', e); }
+            /* ★ 用户手势里主动解除静音，声音才能出来 */
+            try { videoEl.muted = false; } catch { }
+            applyVolume();
+            try {
+              await videoEl.play();
+            } catch (e) {
+              /* 自动播放策略拒绝（NotAllowedError）时降级为静音播放，
+                 保证画面先动起来；下一次用户点击视频会再次尝试开声音。 */
+              if (e && e.name === 'NotAllowedError') {
+                try {
+                  videoEl.muted = true;
+                  await videoEl.play();
+                  return;
+                } catch (e2) { console.warn('[photos] play failed', e2); return; }
+              }
+              console.warn('[photos] play failed', e);
+            }
           }
 
           /* ---------- 沉浸进入/退出 ---------- */
@@ -1518,6 +1567,15 @@
               else videoEl.pause();
             });
           }
+          /* ★ 自动播放策略降级成静音后，再点一次画面尝试恢复声音 */
+          videoEl.addEventListener('click', () => {
+            if (!isVid()) return;
+            if (videoEl.muted) {
+              try { videoEl.muted = false; } catch { }
+              applyVolume();
+            }
+          });
+
           videoEl.addEventListener('play', syncPlayUI);
           videoEl.addEventListener('pause', syncPlayUI);
           videoEl.addEventListener('ended', syncPlayUI);
@@ -1637,6 +1695,7 @@
           return () => {
             disposed = true;
             detailBackHandler = null;
+            window.removeEventListener('wuji:cc-volume-change', onCcVolumeChange);
             if (singleTimer) { clearTimeout(singleTimer); singleTimer = null; }
             window.removeEventListener('pointermove', moveSeek);
             window.removeEventListener('pointerup', endSeek);

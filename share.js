@@ -116,16 +116,19 @@
       const blob = new Blob(bufs, { type: mime || 'application/octet-stream' });
       if (!window.WujiFileSystem?.add) throw new Error('文件系统不可用');
       const safe = String(name || '收到的文件').replace(/[\\/:*?"<>|]/g, '_');
-      const fileName = `${Date.now()}_${safe}`;
-      const file = new File([blob], fileName, { type: blob.type });
+      /* ★ 保留原文件名（不再加时间戳前缀）。
+         重名由 WujiFileSystem.add 的 underscore 风格自动处理：
+           a.png → a_1.png → a_2.png；无扩展名 a → a_1 */
+      const fileName = safe;
+      const file = new File([blob], safe, { type: blob.type });
       /* 图片存 Pictures，其它文件存 ChengziShare/（不存在则创建） */
       const isImage = /^image\//i.test(blob.type) || /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(safe);
       if (isImage) {
-        await WujiFileSystem.add(['Pictures'], file, { name: fileName });
+        await WujiFileSystem.add(['Pictures'], file, { name: fileName, nameStyle: 'underscore' });
         try { window.dispatchEvent(new CustomEvent('wuji:photos-changed')); } catch { }
       } else {
         try { await WujiFileSystem.mkdir([], 'ChengziShare'); } catch { }
-        await WujiFileSystem.add(['ChengziShare'], file, { name: fileName });
+        await WujiFileSystem.add(['ChengziShare'], file, { name: fileName, nameStyle: 'underscore' });
       }
       toast(`已收到：${safe}`);
     } catch (e) {

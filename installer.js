@@ -167,8 +167,16 @@ window.WujiAppInstaller = (() => {
 
       if (existing && !force) {
         const c = cmpVer(existing.version, nextVersion);
-        if (c === 0) return { ok: false, action: 'noop', version: existing.version };
-        if (c > 0) return { ok: false, action: 'newer-local', version: existing.version };
+        if (c === 0) {
+          /* 版本没变，但可能上次安装时数据目录没建成功（或目录被删）
+             → 仍然补建一次，保证「已安装 = 有数据目录」 */
+          try { await window.AppData?.ensureAppDirs?.(bundle); } catch { }
+          return { ok: false, action: 'noop', version: existing.version };
+        }
+        if (c > 0) {
+          try { await window.AppData?.ensureAppDirs?.(bundle); } catch { }
+          return { ok: false, action: 'newer-local', version: existing.version };
+        }
       }
 
       const nextDevices = pickDevices(meta) || pickDevices(existing) || null;
@@ -245,6 +253,10 @@ window.WujiAppInstaller = (() => {
         WujiApps.registerMeta(finalMeta, 'installed');
       }
 
+      /* ★ 应用数据目录：安装/更新时确保 /system/AppData/<bundle>/{assets,files,cache} */
+      try { await window.AppData?.ensureAppDirs?.(bundle); }
+      catch (e) { console.warn('[installer] ensureAppDirs failed', bundle, e); }
+
       return { ok: true, action: existing ? 'updated' : 'installed', version: nextVersion };
     },
 
@@ -268,6 +280,10 @@ window.WujiAppInstaller = (() => {
 
       try { await AppStorage.uninstall(bundle); }
       catch (e) { console.warn('[installer] AppStorage.uninstall failed', bundle, e); }
+
+      /* ★ 递归删除 /system/AppData/<bundle>（assets/files/cache 全清） */
+      try { await window.AppData?.removeAppDir?.(bundle); }
+      catch (e) { console.warn('[installer] removeAppDir failed', bundle, e); }
 
       try { await WujiAppCode.remove(bundle); }
       catch (e) { console.warn('[installer] IDB remove failed', bundle, e); }
@@ -394,12 +410,30 @@ window.WujiAppInstaller = (() => {
         newRecords.push(newRec);
       }
 
-      if (newRecords.length) {
-        writeAll([...readAll(), ...newRecords]);
+      /* ★ 一次写完，不要分两次 writeAll：
+         先 writeAll([...readAll(), ...newRecords]) 再 writeAll(storeList)
+         会把刚补进去的 newRecords 整体覆盖掉（storeList 是开头读的旧数组），
+         导致「只在 IDB 里、Store 里没有」的应用每次开机都被重新发现、
+         却永远写不回 Store —— 而 AppData 对账正是靠 Store 的安装记录。
+         这里合并成最终列表，只写一次。 */
+      const finalList = storeList.slice();
+      for (const rec of newRecords) {
+        if (!finalList.some(a => a && a.bundle === rec.bundle)) finalList.push(rec);
       }
+      writeAll(finalList);
 
-      /* ★ 若本次给 Store 里的记录补了 devices，写回 */
-      writeAll(storeList);
+      /* ★ 数据目录对账：凡是「已安装」但 /system/AppData/<bundle> 缺失
+         → 自动补建。此时 Store/IDB/注册表都已就绪，所以不传参，
+         让 AppData 自己汇总三路来源（Store + IDB + 注册表）：
+         内置应用不在 installedApps 里，只传 Store 清单会漏掉它们。 */
+      try {
+        const r = await window.AppData?.reconcile?.();
+        if (r && r.created && r.created.length) {
+          console.log(`[installer] 已为 ${r.created.length} 个应用补齐数据目录`);
+        }
+      } catch (e) {
+        console.warn('[installer] AppData.reconcile failed', e);
+      }
 
       return { newRecords, legacyRecords };
     },

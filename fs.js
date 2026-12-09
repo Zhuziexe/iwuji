@@ -1,5 +1,12 @@
 /* =========================================================
-   fs.js —— 文件系统(纯 OPFS)
+   fs.js —— 文件系统(纯 OPFS) —— 用户分区
+
+   ★ 职责边界：
+     本模块只操作 OPFS 的 files/ 分区（用户文件，/files/Pictures 等）。
+     系统分区 /system/** 不归本模块管，应用私有目录请用：
+       AppData.for('com.wujios.note').getFilesDir()
+     参见 appdata.js。
+
    依赖:无
    被依赖:文件管理器 / 任何需要读文件的应用
    ========================================================= */
@@ -100,8 +107,22 @@ window.WujiFileSystem = (() => {
     return dir;
   }
 
-  /* ---------- 唯一名 ---------- */
-  async function uniqueName(dir, name, isDir) {
+  /* ---------- 路径规范化 ----------
+     本模块的「绝对路径」= 卷外全路径：['files','Pictures','a.jpg']
+     （与文件管理器、WujiFileOpener、吴际办公统一）。
+     内部 getDir() 的基准已经是 files/，所以这里统一剥掉首段 'files'。
+     兼容旧调用：不带 'files' 前缀的相对路径原样返回。 */
+  function toRel(path) {
+    const p = Array.isArray(path) ? path.slice() : [];
+    if (p[0] === ROOT) p.shift();
+    return p;
+  }
+
+  /* ---------- 唯一名 ----------
+     style='paren'（默认，历史行为）：a.png → a (1).png
+     style='underscore'（分享收文件用）：a.png → a_1.png，a_1.png → a_2.png，
+                                       无扩展名 a → a_1 */
+  async function uniqueName(dir, name, isDir, style = 'paren') {
     const probe = isDir
       ? n => dir.getDirectoryHandle(n)
       : n => dir.getFileHandle(n);
@@ -110,6 +131,19 @@ window.WujiFileSystem = (() => {
     const dot = name.lastIndexOf('.');
     const base = dot > 0 ? name.slice(0, dot) : name;
     const ext = dot > 0 ? name.slice(dot) : '';
+
+    if (style === 'underscore') {
+      /* 若原名本身已是 base_N 形式，从 N+1 继续，避免 a_1_1.png */
+      const m = /^(.*)_(\d+)$/.exec(base);
+      const stem = m ? m[1] : base;
+      const start = m ? Number(m[2]) + 1 : 1;
+      for (let i = start; i < start + 1000; i++) {
+        const c = `${stem}_${i}${ext}`;
+        try { await probe(c); } catch { return c; }
+      }
+      return `${stem}_${Date.now()}${ext}`;
+    }
+
     for (let i = 1; i < 1000; i++) {
       const c = `${base} (${i})${ext}`;
       try { await probe(c); } catch { return c; }
@@ -169,7 +203,7 @@ window.WujiFileSystem = (() => {
       }
     },
     async list(path = []) {
-      const dir = await getDir(path);
+      const dir = await getDir(toRel(path));
       const dirs = [], files = [];
       for await (const [name, h] of dir.entries()) {
         if (h.kind === 'directory') dirs.push({ name, kind: 'dir' });
@@ -186,11 +220,11 @@ window.WujiFileSystem = (() => {
     },
 
     async walkAll(path = []) {
-      return walk(await getDir(path), path);
+      return walk(await getDir(toRel(path)), toRel(path));
     },
 
     async mkdir(parentPath, name) {
-      const dir = await getDir(parentPath);
+      const dir = await getDir(toRel(parentPath));
       const finalName = await uniqueName(dir, name, true);
       await dir.getDirectoryHandle(finalName, { create: true });
       return finalName;
@@ -201,7 +235,7 @@ window.WujiFileSystem = (() => {
        返回 { name, writable, write, close, abort }，调用方负责按顺序写。
        浏览器的 createWritable 是顺序流，必须一次 write 追一块。 */
     async openWriter(parentPath, name, opts = {}) {
-      const dir = await getDir(parentPath);
+      const dir = await getDir(toRel(parentPath));
       const overwrite = !!opts.overwrite;
 
       let targetName = name;
@@ -245,14 +279,15 @@ window.WujiFileSystem = (() => {
     },
 
     async add(parentPath, file, opts = {}) {
-      const dir = await getDir(parentPath);
+      const dir = await getDir(toRel(parentPath));
       const name = opts.name || file.name || '未命名';
       const overwrite = !!opts.overwrite;
 
-      /* 主线程先算唯一名，失败则交给 Worker 处理 */
+      /* 主线程先算唯一名，失败则交给 Worker 处理。
+         opts.nameStyle='underscore' → a.png, a_1.png, a_2.png（分享收文件用） */
       let targetName = name;
       if (!overwrite) {
-        try { targetName = await uniqueName(dir, name, false); }
+        try { targetName = await uniqueName(dir, name, false, opts.nameStyle || 'paren'); }
         catch { targetName = name; }
       }
 
@@ -294,7 +329,7 @@ window.WujiFileSystem = (() => {
       /* ---------- 降级到 Worker ---------- */
       try {
         const r = await workerCall('write', {
-          parentPath,
+          parentPath: toRel(parentPath),
           name: targetName,
           buffer,
           overwrite,
@@ -325,24 +360,27 @@ window.WujiFileSystem = (() => {
     },
 
     async read(path) {
-      const dir = await getDir(path.slice(0, -1));
+      const rel = toRel(path);
+      const dir = await getDir(rel.slice(0, -1));
       try {
-        const fh = await dir.getFileHandle(path[path.length - 1]);
+        const fh = await dir.getFileHandle(rel[rel.length - 1]);
         return await fh.getFile();
       } catch { return null; }
     },
 
     async remove(path) {
-      const dir = await getDir(path.slice(0, -1));
+      const rel = toRel(path);
+      const dir = await getDir(rel.slice(0, -1));
       try {
-        await dir.removeEntry(path[path.length - 1], { recursive: true });
+        await dir.removeEntry(rel[rel.length - 1], { recursive: true });
         return true;
       } catch { return false; }
     },
 
     async rename(path, newName) {
-      const parentPath = path.slice(0, -1);
-      const oldName = path[path.length - 1];
+      const rel = toRel(path);
+      const parentPath = rel.slice(0, -1);
+      const oldName = rel[rel.length - 1];
       if (oldName === newName) return newName;
 
       const dir = await getDir(parentPath);
@@ -384,6 +422,26 @@ window.WujiFileSystem = (() => {
       return true;
     },
 
+    /* ★ 统一读取入口：卷外绝对路径 ['files',...] 或 ['system',...]
+       都能读。外部应用（文件预览 / 吴际办公等）只需调它，
+       不用关心文件在哪个卷。 */
+    async readAny(path) {
+      const p = Array.isArray(path) ? path.slice() : [];
+      if (p[0] === 'system') {
+        if (!window.AppData) return null;
+        const segs = p.slice(1);
+        if (!segs.length) return null;
+        const api = window.AppData.systemDir(segs.slice(0, -1));
+        return api.readPath([segs[segs.length - 1]]);
+      }
+      return this.read(p);
+    },
+
+    /* 卷判断（供 UI 决定是否只读） */
+    isSystemPath(path) {
+      return Array.isArray(path) && path[0] === 'system';
+    },
+
     async estimate() {
       if (navigator.storage?.estimate) {
         try { return await navigator.storage.estimate(); } catch { }
@@ -391,6 +449,7 @@ window.WujiFileSystem = (() => {
       return null;
     },
 
+    toRel,
     kindOf,
   };
   if (supported) {

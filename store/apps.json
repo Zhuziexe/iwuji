@@ -37,6 +37,6 @@
     { "bundle": "com.yangmei.emulator", "name": "Yangmei Emulator", "icon": "./assets/yangmei-emulator.svg", "version": "1.0.4", "author": "Yangmei", "description": "在电脑里跑一台 iWuji", "longdescription": "仅电脑端。3:4 机身壳里用 iframe 套 wujios.html，带电源/音量硬件键，按电源键开机解锁并有开机铃声。", "src": "./store-apps/yangmei-emulator.js", "devices": ["pc"] },
     { "bundle": "com.zhuzi.pelicanbike", "name": "鹈鹕骑自行车", "icon": "./assets/pelican-bike.svg", "version": "1.0.0", "author": "Zhuzi", "description": "鹈鹕骑自行车", "longdescription": "仅电脑端。全屏加载 3D 鹈鹕骑行。", "src": "./store-apps/pelican-bike.js", "devices": ["pc"] },
     { "bundle": "com.wujinb.nbcreator", "name": "吴际牛逼生成器", "icon": "./assets/nbcreator.svg", "version": "1.0.0", "author": "Wuji", "description": "表情包生成器", "longdescription": "调节开心程度、生气程度、脸颜色和吴际牛逼，生成专属表情包并保存到图库。", "src": "./store-apps/nbcreator.js" },
-    { "bundle": "com.wujinb.dafeiyu", "name": "合成大肥鱼", "icon": "./assets/dafeiyu-icon.webp", "version": "1.0.2", "author": "Zhuzi", "description": "合成大肥鱼", "longdescription": "同级相撞合成升级，合成传说中的究极肥鱼！最高分本地保存。", "src": "./store-apps/dafeiyu.js" }
+    { "bundle": "com.wujinb.dafeiyu", "name": "合成大肥鱼", "icon": "./assets/dafeiyu-icon.webp", "version": "1.0.3", "author": "Zhuzi", "description": "合成大肥鱼", "longdescription": "同级相撞合成升级，合成传说中的究极肥鱼！最高分本地保存。", "src": "./store-apps/dafeiyu.js" }
   ]
 }

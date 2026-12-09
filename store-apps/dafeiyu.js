@@ -19,6 +19,7 @@
   'use strict';
 
   const BUNDLE = 'com.wujinb.dafeiyu';
+  const APP_VERSION = '1.0.3';   /* 资源缓存版本：变更会触发 filesDir 清空重下 */
 
   /* ===================== CDN 图片（主 + 备） ===================== */
   const CDN_MAIN = 'https://cdn.jsdelivr.net/gh/zhuziexe/craft-dafeiyu@HEAD/';
@@ -27,67 +28,242 @@
   const urlBackup = name => CDN_BACKUP + name;
   const fishName = level => String(level).padStart(2, '0') + '.webp';
 
-  /* 预加载的 Image 对象，游戏 canvas 直接复用，避免二次请求 */
-  const assetImages = {};
+  /* ===================== 资源：CDN 下载 → filesDir 本地缓存 =====================
+     策略：
+       - AppStorage 存 'assetsVersion'，与 APP_VERSION 比对
+       - 版本一致且文件齐全 → 直接读本地文件（不联网）
+       - 版本不一致 / 首次启动 → 清空 filesDir 后重新下载全部资源
+       - 下载失败 → 不静默跳过，而是弹出错误 + 重试按钮
+     所有图片都不打进 iwuji 项目，只走 CDN + 应用私有 filesDir。 */
   const ASSET_NAMES = ['banner.jpg'];
   for (let i = 1; i <= 10; i++) ASSET_NAMES.push(fishName(i));
 
-  let assetsReady = false;
+  const assetImages = {};      /* name -> HTMLImageElement（blob URL） */
+  const assetUrls = {};        /* name -> objectURL，卸载时统一 revoke */
+  let assetsState = 'idle';    /* idle | loading | ready | error */
   let assetsProgress = 0;
-  const readyWaiters = [];
+  let assetsError = '';
+  const stateWaiters = [];
   const progressWaiters = [];
 
-  function onAssetsReady(fn, onProgress) {
-    if (onProgress) {
-      progressWaiters.push(onProgress);
-      onProgress(assetsProgress, ASSET_NAMES.length);
-    }
-    if (assetsReady) fn(); else readyWaiters.push(fn);
+  function notifyState() {
+    stateWaiters.slice().forEach(fn => { try { fn(assetsState, assetsError); } catch (e) { } });
   }
-
-  function preloadAssets() {
-    const timer = setTimeout(markReady, 10000); /* 网络异常兜底：不卡死在加载页 */
-    ASSET_NAMES.forEach(name => {
-      const im = new Image();
-      assetImages[name] = im;
-      let fb = false;
-      const finish = () => {
-        assetsProgress++;
-        progressWaiters.slice().forEach(f => {
-          try { f(assetsProgress, ASSET_NAMES.length); } catch (e) { }
-        });
-        if (assetsProgress >= ASSET_NAMES.length) { clearTimeout(timer); markReady(); }
-      };
-      im.onload = finish;
-      im.onerror = () => {
-        if (!fb) { fb = true; im.src = urlBackup(name); }
-        else finish();
-      };
-      im.src = urlMain(name);
+  function notifyProgress() {
+    progressWaiters.slice().forEach(fn => {
+      try { fn(assetsProgress, ASSET_NAMES.length); } catch (e) { }
     });
   }
 
-  function markReady() {
-    if (assetsReady) return;
-    assetsReady = true;
-    readyWaiters.slice().forEach(fn => { try { fn(); } catch (e) { } });
-    readyWaiters.length = 0;
+  function onAssetsState(fn) {
+    if (!stateWaiters.includes(fn)) stateWaiters.push(fn);
+    fn(assetsState, assetsError);
+  }
+  function offAssetsState(fn) {
+    const i = stateWaiters.indexOf(fn);
+    if (i >= 0) stateWaiters.splice(i, 1);
+  }
+  function onAssetsProgress(fn) {
+    if (!progressWaiters.includes(fn)) progressWaiters.push(fn);
+    fn(assetsProgress, ASSET_NAMES.length);
   }
 
-  /* DOM <img>：优先复用预加载结果，否则主源失败切备源 */
-  function setBanner(img) {
-    if (!img) return;
-    const pre = assetImages['banner.jpg'];
-    if (pre && pre.src) {
-      img.onerror = () => { img.onerror = null; img.src = urlBackup('banner.jpg'); };
-      img.src = pre.src;
+  function filesDir() {
+    try { return window.AppData ? AppData.for(BUNDLE).getFilesDir() : null; }
+    catch (e) { return null; }
+  }
+
+  /* 从 CDN 拉一个文件（主源失败自动切备源），返回 ArrayBuffer */
+  async function fetchAsset(name) {
+    const sources = [urlMain(name), urlBackup(name)];
+    let lastErr = null;
+    for (const src of sources) {
+      try {
+        const r = await fetch(src, { cache: 'force-cache' });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const buf = await r.arrayBuffer();
+        if (!buf || !buf.byteLength) throw new Error('空文件');
+        return buf;
+      } catch (e) { lastErr = e; }
+    }
+    throw lastErr || new Error('下载失败：' + name);
+  }
+
+  /* 把 ArrayBuffer 塞进 <img> 并解码，返回 objectURL */
+  function bufferToImageUrl(buf, name) {
+    const blob = new Blob([buf], {
+      type: name.endsWith('.jpg') ? 'image/jpeg' : 'image/webp',
+    });
+    const url = URL.createObjectURL(blob);
+    return url;
+  }
+
+  function loadImage(url) {
+    return new Promise((resolve, reject) => {
+      const im = new Image();
+      im.onload = () => resolve(im);
+      im.onerror = () => reject(new Error('图片解码失败'));
+      im.src = url;
+    });
+  }
+
+  function revokeAll() {
+    Object.keys(assetUrls).forEach(k => {
+      try { URL.revokeObjectURL(assetUrls[k]); } catch (e) { }
+      delete assetUrls[k];
+    });
+    Object.keys(assetImages).forEach(k => { delete assetImages[k]; });
+  }
+
+  /* 主流程：检查版本 → 决定是否重下 → 下载/读本地 → 建 Image
+     force=true（点重试）：保留已就绪的，只补缺失/失败的。 */
+  async function prepareAssets(force = false) {
+    if (assetsState === 'loading' && !force) return;
+    assetsState = 'loading';
+    assetsError = '';
+    assetsProgress = 0;
+
+    if (force) {
+      /* 重试：只清理缺失/损坏项，已就绪的保留，绝不重复下载 */
+      for (const name of ASSET_NAMES) {
+        const im = assetImages[name];
+        const ok = im && im.complete && im.naturalWidth > 0;
+        if (ok) continue;
+        const u = assetUrls[name];
+        if (u && u.startsWith('blob:')) { try { URL.revokeObjectURL(u); } catch (e) { } }
+        delete assetUrls[name];
+        delete assetImages[name];
+      }
     } else {
-      img.onerror = () => { img.onerror = null; img.src = urlBackup('banner.jpg'); };
-      img.src = urlMain('banner.jpg');
+      revokeAll();
+    }
+    notifyState();
+    notifyProgress();
+
+    const dir = filesDir();
+    const store = window.AppStorage ? AppStorage.for(BUNDLE) : null;
+
+    try {
+      /* 1) 版本检查 */
+      let cachedVersion = null;
+      if (store) {
+        try { cachedVersion = await store.get('assetsVersion', null); } catch (e) { }
+      }
+      const sameVersion = cachedVersion === APP_VERSION;
+      /* 只有「非重试」且版本不符/无目录才需要清空重下 */
+      let needDownload = !force && (!sameVersion || !dir);
+
+      /* 2) 读本地已有文件清单（重试时也用，用于跳过已下载的） */
+      const existing = {};
+      if (dir) {
+        try {
+          const list = await dir.list();
+          list.forEach(it => { if (it.kind === 'file') existing[it.name] = true; });
+        } catch (e) { if (!force) needDownload = true; }
+      }
+
+      /* 3) 版本变化：清空后全量重下（force 重试绝不清） */
+      if (needDownload && dir) {
+        try { await dir.clear(); } catch (e) { console.warn('[dafeiyu] clear filesDir 失败', e); }
+        Object.keys(existing).forEach(k => delete existing[k]);
+      }
+
+      /* 4) 逐文件准备：本地有直接读，没有才下载并写入 */
+      const total = ASSET_NAMES.length;
+      let done = 0;
+      let failed = 0;
+      const failedNames = [];
+
+      for (let i = 0; i < total; i++) {
+        const name = ASSET_NAMES[i];
+
+        /* 已就绪（重试场景）直接跳过 */
+        const cur = assetImages[name];
+        if (cur && cur.complete && cur.naturalWidth > 0) {
+          done++; assetsProgress = done; notifyProgress();
+          continue;
+        }
+
+        let buf = null;
+
+        /* 本地已有 → 读取，不联网 */
+        if (existing[name] && dir) {
+          try {
+            const f = await dir.read(name);
+            if (f) buf = await f.arrayBuffer();
+          } catch (e) { buf = null; }
+        }
+
+        if (!buf) {
+          try {
+            buf = await fetchAsset(name);
+            if (dir) {
+              try { await dir.write(name, buf); }
+              catch (e) { console.warn('[dafeiyu] 写入本地失败', name, e); }
+            }
+          } catch (e) {
+            console.warn('[dafeiyu] 下载失败', name, e);
+            buf = null;
+          }
+        }
+
+        if (buf) {
+          const url = bufferToImageUrl(buf, name);
+          try {
+            const im = await loadImage(url);
+            assetUrls[name] = url;
+            assetImages[name] = im;
+          } catch (e) {
+            try { URL.revokeObjectURL(url); } catch (er) { }
+            console.warn('[dafeiyu] 图片解码失败', name, e);
+            buf = null;
+          }
+        }
+
+        if (!buf) { failed++; failedNames.push(name); }
+
+        done++; assetsProgress = done; notifyProgress();
+      }
+
+      /* ★ 任何一个失败 → 错误态 + 重试按钮（不静默跳过） */
+      if (failed > 0) {
+        assetsState = 'error';
+        assetsError = '有 ' + failed + ' 个资源下载失败：'
+          + failedNames.slice(0, 3).join('、')
+          + (failed > 3 ? ' 等' : '');
+        notifyState();
+        return;
+      }
+
+      /* 5) 全部成功 → 记录版本 */
+      if (store) {
+        try { await store.set('assetsVersion', APP_VERSION); } catch (e) { }
+      }
+
+      assetsState = 'ready';
+      notifyState();
+    } catch (err) {
+      console.error('[dafeiyu] 资源准备失败', err);
+      assetsError = (err && err.message) ? err.message : '网络连接失败';
+      assetsState = 'error';
+      notifyState();
     }
   }
+
+  /* DOM <img>：用已缓存的 blob URL；没有就直连 CDN，失败切备源 */
+  function setBanner(img, name) {
+    if (!img) return;
+    const key = name || 'banner.jpg';
+    const url = assetUrls[key];
+    if (url) { img.src = url; return; }
+    img.onerror = () => {
+      img.onerror = null;
+      img.src = urlBackup(key);
+    };
+    img.src = urlMain(key);
+  }
   function attachBanners(root) {
-    root.querySelectorAll('.dfy-banner').forEach(setBanner);
+    root.querySelectorAll('.dfy-banner').forEach(img => setBanner(img, 'banner.jpg'));
   }
 
   /* ===================== AppStorage：最高分 ===================== */
@@ -113,12 +289,14 @@
   /* ===================== HTML ===================== */
   const LOADING_HTML = `
     <div class="dfy-page dfy-loading">
-      <img class="dfy-banner" alt="" aria-hidden="true">
       <div class="dfy-loading-box">
         <div class="dfy-loading-fish">🐟</div>
         <div class="dfy-loading-ring"></div>
-        <div class="dfy-loading-text">正在加载肥鱼…</div>
+        <div class="dfy-loading-text" id="dfyLoadText">首次启动，正在加载肥鱼...</div>
         <div class="dfy-loading-progress" id="dfyLoadProgress">0%</div>
+        <div class="dfy-loading-error" id="dfyLoadError"></div>
+        <button class="dfy-loading-retry" id="dfyLoadRetry" type="button">重试</button>
+        <button class="dfy-loading-skip" id="dfyLoadSkip" type="button">仍要继续</button>
       </div>
     </div>
   `;
@@ -177,6 +355,9 @@
           <button id="dfyRestartBtn" type="button">再来一局</button>
           <button id="dfyResultHomeBtn" class="dfy-secondary" type="button">返回主页</button>
         </div>
+      </div>
+      <div class="dfy-continue-bar" id="dfyContinueBar">
+        <button id="dfyContinueBtn" type="button">继续</button>
       </div>
     </div>
   `;
@@ -276,13 +457,44 @@
       border:1px solid rgba(255,255,255,.42);
       backdrop-filter:blur(6px) saturate(120%);-webkit-backdrop-filter:blur(6px) saturate(120%);
       box-shadow:0 6px 18px rgba(8,15,35,.42),inset 0 1px 0 rgba(255,255,255,.18);
+      /* ★ 高度自适应：小窗口/横屏下不超格，超出内部滚动 */
+      max-height:calc(100% - 8px);
+      overflow-y:auto;overflow-x:hidden;
+      -webkit-overflow-scrolling:touch;
     }
     /* 结算卡片：实底不透明 */
     .dfy-result-popup{
       background:#24325a;border:1px solid rgba(255,255,255,.30);
       backdrop-filter:none;-webkit-backdrop-filter:none;
       box-shadow:0 16px 44px rgba(4,10,26,.6);
+      gap:12px;
     }
+
+    /* ★ 胜利后底部毛玻璃「继续」按钮 */
+    .dfy-continue-bar{
+      position:absolute;left:0;right:0;bottom:0;
+      display:flex;align-items:center;justify-content:center;
+      padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));
+      background:rgba(30,45,80,.42);
+      border-top:1px solid rgba(255,255,255,.28);
+      backdrop-filter:blur(10px) saturate(130%);-webkit-backdrop-filter:blur(10px) saturate(130%);
+      opacity:0;visibility:hidden;pointer-events:none;
+      transform:translateY(12px);
+      transition:opacity .28s ease,visibility .28s ease,transform .28s ease;
+    }
+    .dfy-continue-bar.is-show{opacity:1;visibility:visible;pointer-events:auto;transform:translateY(0)}
+    .dfy-continue-bar button{
+      font-family:inherit;cursor:pointer;border:0;outline:none;
+      min-width:190px;padding:14px 40px;
+      font-size:20px;font-weight:900;letter-spacing:4px;color:#fff;
+      background:linear-gradient(180deg,#5b83ea,#3f63d4 60%,#2f4fbd);
+      border-radius:12px;
+      box-shadow:0 6px 0 #243c8f,0 12px 22px rgba(35,55,120,.35),inset 0 2px 0 rgba(255,255,255,.35);
+      -webkit-tap-highlight-color:transparent;
+      transition:transform .1s,box-shadow .1s,filter .12s;
+    }
+    .dfy-continue-bar button:hover{filter:brightness(1.06)}
+    .dfy-continue-bar button:active{transform:translateY(4px);box-shadow:0 2px 0 #243c8f}
     .dfy-popup h2{
       font-size:30px;font-weight:900;letter-spacing:2px;color:#fff;text-align:center;
       text-shadow:0 2px 8px rgba(0,0,0,.5);
@@ -314,19 +526,46 @@
     .dfy-score-box b{display:block;margin-top:4px;font-size:28px;color:#ffd98a;font-weight:900}
     .dfy-rank{font-size:16px;color:#dbe4fb;text-align:center;min-height:20px}
 
-    /* ===== 应用内全屏 loading ===== */
-    .dfy-loading{align-items:center;justify-content:center}
-    .dfy-loading-box{position:relative;display:flex;flex-direction:column;align-items:center;gap:18px}
+    /* ===== 应用内全屏 loading（深蓝底，白字） ===== */
+    .dfy-loading{
+      align-items:center;justify-content:center;
+      background:#16244a;
+    }
+    .dfy-loading-box{position:relative;display:flex;flex-direction:column;align-items:center;gap:18px;padding:24px}
     .dfy-loading-fish{font-size:64px;line-height:1;animation:dfyFishBob 1s ease-in-out infinite alternate}
     @keyframes dfyFishBob{from{transform:translateY(0) rotate(-6deg)}to{transform:translateY(-14px) rotate(6deg)}}
     .dfy-loading-ring{
-      position:absolute;top:-14px;left:50%;width:104px;height:104px;margin-left:-52px;
-      border:4px solid rgba(255,255,255,.25);border-top-color:#ffd98a;border-radius:50%;
+      position:absolute;top:10px;left:50%;width:104px;height:104px;margin-left:-52px;
+      border:4px solid rgba(255,255,255,.20);border-top-color:#ffd98a;border-radius:50%;
       animation:dfySpin .9s linear infinite;
     }
+    .dfy-loading-ring.is-hidden{display:none}
     @keyframes dfySpin{to{transform:rotate(360deg)}}
-    .dfy-loading-text{font-size:16px;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.5);letter-spacing:1px}
-    .dfy-loading-progress{font-size:16px;color:#ffd98a;text-shadow:0 1px 5px rgba(0,0,0,.5)}
+    .dfy-loading-text{font-size:18px;color:#fff;text-align:center;letter-spacing:1px;line-height:1.5;max-width:300px}
+    .dfy-loading-progress{font-size:16px;color:#ffd98a}
+    .dfy-loading-progress.is-hidden{display:none}
+    .dfy-loading-error{
+      display:none;font-size:16px;color:#ff9a9a;text-align:center;
+      line-height:1.6;max-width:300px;word-break:break-all;
+    }
+    .dfy-loading-error.is-show{display:block}
+    .dfy-loading-retry{
+      display:none;min-width:160px;padding:14px 24px;border:0;border-radius:12px;
+      font-family:inherit;font-size:18px;font-weight:900;letter-spacing:2px;color:#fff;
+      cursor:pointer;background:linear-gradient(180deg,#5b83ea,#3f63d4 60%,#2f4fbd);
+      box-shadow:0 6px 0 #243c8f,0 12px 22px rgba(35,55,120,.3),inset 0 2px 0 rgba(255,255,255,.35);
+      -webkit-tap-highlight-color:transparent;
+    }
+    .dfy-loading-retry.is-show{display:block}
+    .dfy-loading-retry:active{transform:translateY(4px);box-shadow:0 2px 0 #243c8f}
+    .dfy-loading-skip{
+      display:none;margin-top:2px;padding:10px 18px;border:0;border-radius:10px;
+      font-family:inherit;font-size:16px;font-weight:700;letter-spacing:1px;
+      color:#dfe8ff;cursor:pointer;background:rgba(255,255,255,.14);
+      -webkit-tap-highlight-color:transparent;
+    }
+    .dfy-loading-skip.is-show{display:block}
+    .dfy-loading-skip:active{background:rgba(255,255,255,.24)}
 
     .dfy-game{padding-top:var(--statusbar-h)}
   `;
@@ -352,25 +591,51 @@
     const finalBest = root.querySelector('#dfyFinalBest');
     const restartBtn = root.querySelector('#dfyRestartBtn');
     const resultHomeBtn = root.querySelector('#dfyResultHomeBtn');
+    const continueBar = root.querySelector('#dfyContinueBar');
+    const continueBtn = root.querySelector('#dfyContinueBtn');
 
     attachBanners(root);
+
+    /* 资源就绪后刷新 banner / 下一个预览图（blob URL 就绪前是 CDN 占位） */
+    const refreshAssets = () => {
+      if (disposed) return;
+      attachBanners(root);
+      updateTopBar();
+    };
+    stateWaiters.push(refreshAssets);
+    if (assetsState === 'ready') setTimeout(refreshAssets, 0);
 
     /* ---------- 配置（与原版一致） ---------- */
     const W = 600, H = 720;
     const TAU = Math.PI * 2;
-    const WALL = 6, LINE_Y = 172, DROP_Y = 90, G = 1600;
+    /* ★ 警戒线整体上移（原 172 → 128），上方投放区跟着压缩：
+       投放高度 DROP_Y 同步上移，避免鱼刚出来就压线。
+       画布尺寸 W/H 不变，不影响整体大小。 */
+    const WALL = 6, LINE_Y = 128, DROP_Y = 66, G = 1600;
     const RADII = [26, 32, 39, 48, 59, 72, 88, 106, 128, 152];
-    const MERGE_SCORE = [0, 0, 20, 50, 100, 180, 300, 500, 800, 1500];
+    /* ★ 索引 = 合成后等级（1..10）。共 11 项：此前只有 10 项，
+       合成出 10 级时 MERGE_SCORE[10] 为 undefined → score 变 NaN。 */
+    const MERGE_SCORE = [0, 0, 20, 50, 100, 180, 300, 500, 800, 1500, 3000];
     const SOLVER_ITERS = 16, STEP = 1 / 120, REST_MIN = 60, REST_E = 0.10, MU = 0.12;
 
-    /* ---------- 图片：直接复用预加载的 Image ---------- */
-    const images = [null];
-    for (let i = 1; i <= 10; i++) images[i] = assetImages[fishName(i)] || makeFallbackImage(fishName(i));
-    function makeFallbackImage(name) {
-      const im = new Image();
-      im.onerror = () => { if (im.src.indexOf('gcore') < 0) im.src = urlBackup(name); };
-      im.src = urlMain(name);
-      return im;
+    /* ---------- 图片：动态取，避免资源晚到导致永久空白 ----------
+       以前的实现把 assetImages 快照成局部数组，若资源在进游戏页之后才就绪，
+       数组里就是一堆空 Image，永远不更新 → 所有球显示破图。
+       现在每次绘制时按名字取当前 Image，资源就绪后自动生效。 */
+    const fallbackImages = {};
+    function imageOf(level) {
+      const name = fishName(level);
+      const im = assetImages[name];
+      if (im) return im;
+      if (fallbackImages[name]) return fallbackImages[name];
+      /* 资源还没就绪：先建一个直接指向 CDN 的 Image 占位（带备源） */
+      const fb = new Image();
+      fb.onerror = () => {
+        if (fb.src.indexOf('gcore') < 0) fb.src = urlBackup(name);
+      };
+      fb.src = urlMain(name);
+      fallbackImages[name] = fb;
+      return fb;
     }
 
     /* ---------- 状态 ---------- */
@@ -381,6 +646,8 @@
     let dangerTimer = 0, dangerRatio = 0;
     let accumulator = 0, uid = 0;
     let particles = [], floaters = [], rings = [], shake = 0;
+    let fireworks = [];
+    let fireworkTimer = null;
     const keys = { left: false, right: false };
     let dragging = false, dragPointer = null;
     let rafId = 0, running = true, lastTime = 0, disposed = false;
@@ -458,16 +725,93 @@
     }
     function goHome() { ctx.pop(); }
 
+    /* ---------- 胜负结算 ----------
+       win=true：先放礼花 + 底部毛玻璃「继续」按钮；用户点继续才弹结算卡。
+       win=false：直接弹结算卡。 */
     function finish(win) {
       if (state !== 'playing') return;
       state = win ? 'won' : 'lost';
       dragging = false; dragPointer = null;
+      if (!Number.isFinite(score)) score = 0;
       if (score > best) { best = score; saveBest(); }
+
+      if (win) {
+        /* 礼花 + 等下用户点「继续」 */
+        launchFireworks();
+        showContinueBtn();
+        return;
+      }
+      showResultCard(false);
+    }
+
+    /* 真正弹出结算卡 */
+    function showResultCard(win) {
+      if (!Number.isFinite(score)) score = 0;
+      if (score > best) { best = score; saveBest(); }
+      hideContinueBtn();
       if (resultTitle) resultTitle.textContent = win ? '合成成功！' : '鱼池满出来啦';
       if (finalScore) finalScore.textContent = score.toLocaleString();
       if (finalBest) finalBest.textContent = best.toLocaleString();
       if (resultRank) resultRank.textContent = win ? '★ 究极养鱼大师 ★' : ('本次最高合成到第 ' + maxLevel + ' 级');
       if (result) result.classList.remove('hidden');
+    }
+
+    /* ---------- 礼花 ---------- */
+    function launchFireworks() {
+      let shots = 0;
+      const maxShots = 7;
+      const timer = setInterval(() => {
+        if (disposed || state !== 'won' && state !== 'lost') { }
+        if (disposed) { clearInterval(timer); return; }
+        fireworkBurst(
+          W * (0.18 + Math.random() * 0.64),
+          H * (0.16 + Math.random() * 0.34)
+        );
+        fireworkTimer = timer;
+        if (++shots >= maxShots) { clearInterval(timer); fireworkTimer = null; }
+      }, 180);
+      fireworkTimer = timer;
+      /* 立刻先来一发，不必等第一个 interval */
+      fireworkBurst(W * 0.5, H * 0.24);
+    }
+
+    function fireworkBurst(cx, cy) {
+      const hue = Math.floor(Math.random() * 360);
+      const n = 26;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * TAU + Math.random() * 0.2;
+        const sp = 90 + Math.random() * 210;
+        fireworks.push({
+          x: cx, y: cy,
+          vx: Math.cos(a) * sp,
+          vy: Math.sin(a) * sp,
+          r: 2 + Math.random() * 2.5,
+          life: 1,
+          decay: 0.85 + Math.random() * 0.5,
+          color: 'hsl(' + (hue + Math.random() * 40) + ',100%,' + (58 + Math.random() * 22) + '%)',
+        });
+      }
+      shake = Math.min(shake + 3, 8);
+    }
+
+    function updateFireworks(dt) {
+      for (let i = 0; i < fireworks.length; i++) {
+        const p = fireworks[i];
+        p.life -= dt * p.decay;
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        p.vy += 190 * dt;
+        p.vx *= 0.975; p.vy *= 0.985;
+      }
+      if (fireworks.length) fireworks = fireworks.filter(p => p.life > 0);
+    }
+
+    /* ---------- 「继续」按钮（底部毛玻璃） ---------- */
+    function showContinueBtn() {
+      if (!continueBar) return;
+      continueBar.classList.add('is-show');
+    }
+    function hideContinueBtn() {
+      if (continueBar) continueBar.classList.remove('is-show');
     }
 
     /* ---------- 特效 ---------- */
@@ -697,7 +1041,7 @@
       c.fillStyle = rg; c.fillRect(0, 0, W, H);
     }
     function drawBallVisual(x, y, r, level, alpha) {
-      const img = images[level];
+      const img = imageOf(level);
       c.save();
       c.globalAlpha = alpha;
       c.shadowColor = 'rgba(40,55,100,0.3)';
@@ -806,6 +1150,17 @@
         c.stroke();
         c.restore();
       }
+      /* 礼花画在最上层 */
+      for (let i = 0; i < fireworks.length; i++) {
+        const p = fireworks[i];
+        c.save();
+        c.globalAlpha = Math.max(0, p.life);
+        c.fillStyle = p.color;
+        c.shadowColor = p.color; c.shadowBlur = 8;
+        c.beginPath(); c.arc(p.x, p.y, p.r, 0, TAU); c.fill();
+        c.restore();
+      }
+
       c.restore();
     }
 
@@ -832,10 +1187,41 @@
         if (state === 'playing') checkDanger(dt);
       }
       updateEffects(dt);
+      updateFireworks(dt);
       render(time);
     }
 
     /* ---------- 事件绑定 ---------- */
+    /* ★ 一键胜利（测试礼花）：不挂 window 全局、不占 F12、不用浏览器快捷键。
+       游戏页内连按 V 键 3 次触发（本地监听，卸载即解绑）。 */
+    const testWin = () => {
+      if (state !== 'playing') startGame();
+      score = Math.max(score, 8888);
+      maxLevel = 10;
+      if (Number.isFinite(score) && score > best) { best = score; saveBest(); }
+      updateTopBar();
+      state = 'playing';
+      finish(true);
+    };
+    let vPressCount = 0;
+    let vPressTimer = null;
+    const onTestKey = e => {
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+      if (e.key !== 'v' && e.key !== 'V') { vPressCount = 0; return; }
+      /* 输入框里不触发 */
+      const tag = (document.activeElement && document.activeElement.tagName) || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      vPressCount++;
+      if (vPressTimer) clearTimeout(vPressTimer);
+      vPressTimer = setTimeout(() => { vPressCount = 0; }, 600);
+      if (vPressCount >= 3) {
+        vPressCount = 0;
+        if (vPressTimer) { clearTimeout(vPressTimer); vPressTimer = null; }
+        testWin();
+      }
+    };
+    window.addEventListener('keydown', onTestKey);
+
     canvas.addEventListener('pointerdown', onPointerDown);
     canvas.addEventListener('pointermove', onPointerMove);
     canvas.addEventListener('pointerup', onPointerUp);
@@ -847,6 +1233,13 @@
     if (restartBtn) restartBtn.addEventListener('click', startGame);
     if (resultHomeBtn) resultHomeBtn.addEventListener('click', goHome);
 
+    /* 胜利后点「继续」→ 隐藏按钮，弹出结算卡 */
+    const onContinue = () => {
+      hideContinueBtn();
+      showResultCard(true);
+    };
+    if (continueBtn) continueBtn.addEventListener('click', onContinue);
+
     readBest(v => { best = v; updateTopBar(); });
     fitCanvas();
     startGame();
@@ -856,6 +1249,9 @@
       disposed = true;
       running = false;
       liveGames.delete(relayout);
+      const wi = stateWaiters.indexOf(refreshAssets);
+      if (wi >= 0) stateWaiters.splice(wi, 1);
+      if (fireworkTimer) { clearInterval(fireworkTimer); fireworkTimer = null; }
       if (ro) { try { ro.disconnect(); } catch (e) { } ro = null; }
       if (rafId) cancelAnimationFrame(rafId);
       rafId = 0;
@@ -866,9 +1262,12 @@
       window.removeEventListener('blur', onBlur);
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('keydown', onTestKey);
       if (homeBtn) homeBtn.removeEventListener('click', goHome);
       if (restartBtn) restartBtn.removeEventListener('click', startGame);
       if (resultHomeBtn) resultHomeBtn.removeEventListener('click', goHome);
+      if (continueBtn) continueBtn.removeEventListener('click', onContinue);
+      if (continueBar) continueBar.classList.remove('is-show');
     };
   }
 
@@ -877,7 +1276,7 @@
     bundlename: BUNDLE,
     name: '合成大肥鱼',
     icon: './assets/dafeiyu-icon.webp',
-    version: '1.0.2',
+    version: APP_VERSION,
     author: 'Zhuzi',
     description: '合成大肥鱼',
     initialRoute: 'loading',
@@ -885,7 +1284,17 @@
 
     foreground() { foregroundActive = true; resetTime = true; notifyLayout(); },
     background() { foregroundActive = false; },
-    onShutdown() { foregroundActive = false; },
+    onShutdown() {
+      /* ★ 应用被杀死：释放资源 blob。
+         createObjectURL 会把 Blob 钉在内存里直到 revoke —— 本模块闭包被丢弃后
+         没人再持有 assetUrls，若不在这里 revoke，每开一次就多钉一份图片内存。 */
+      foregroundActive = false;
+      revokeAll();
+      assetsProgress = 0;
+      assetsState = 'idle';
+      stateWaiters.length = 0;
+      progressWaiters.length = 0;
+    },
     onBoot() { readBest(v => { best = v; }); },
     onResize() { notifyLayout(); },
 
@@ -894,19 +1303,64 @@
         name: 'loading',
         render() { return LOADING_HTML; },
         mount(root, ctx) {
-          const p = root.querySelector('#dfyLoadProgress');
-          attachBanners(root);
+          const pEl = root.querySelector('#dfyLoadProgress');
+          const txtEl = root.querySelector('#dfyLoadText');
+          const errEl = root.querySelector('#dfyLoadError');
+          const retryBtn = root.querySelector('#dfyLoadRetry');
+          const skipBtn = root.querySelector('#dfyLoadSkip');
+          const ringEl = root.querySelector('.dfy-loading-ring');
           let alive = true;
-          onAssetsReady(() => {
+
+          function paint(state, err) {
+            if (!alive) return;
+            const isErr = state === 'error';
+            const isReady = state === 'ready';
+            if (pEl) pEl.classList.toggle('is-hidden', isErr || isReady);
+            if (ringEl) ringEl.classList.toggle('is-hidden', isErr);
+            if (errEl) {
+              errEl.classList.toggle('is-show', isErr);
+              errEl.textContent = isErr ? ('加载失败：' + (err || '网络连接失败')) : '';
+            }
+            if (retryBtn) retryBtn.classList.toggle('is-show', isErr);
+            if (skipBtn) skipBtn.classList.toggle('is-show', isErr);
+            if (txtEl) {
+              txtEl.textContent = isErr
+                ? '资源下载失败，请检查网络后重试'
+                : '首次启动，正在加载肥鱼...';
+            }
+          }
+
+          const onProg = (n, total) => {
+            if (pEl && alive) pEl.textContent = Math.round(n / total * 100) + '%';
+          };
+          const onState = (state, err) => {
+            paint(state, err);
+            if (state === 'ready' && alive) {
+              alive = false;
+              setTimeout(() => {
+                try { ctx.nav.reset('home'); } catch (e) { }
+              }, 380);
+            }
+          };
+
+          retryBtn && retryBtn.addEventListener('click', () => {
+            if (pEl) pEl.textContent = '0%';
+            prepareAssets(true);
+          });
+
+          /* 仍要继续：跳过资源，直接进主页（缺图由 canvas 数字占位兜底） */
+          skipBtn && skipBtn.addEventListener('click', () => {
             if (!alive) return;
             alive = false;
-            setTimeout(() => {
-              try { ctx.nav.reset('home'); } catch (e) { }
-            }, 400);
-          }, (n, total) => {
-            if (p) p.textContent = Math.round(n / total * 100) + '%';
+            try { ctx.nav.reset('home'); } catch (e) { }
           });
-          return () => { alive = false; };
+
+          onAssetsProgress(onProg);
+          onAssetsState(onState);
+          /* 首次进入 loading 路由时启动资源准备（已 ready 则同步回调直接跳转） */
+          if (assetsState !== 'ready') prepareAssets(false);
+
+          return () => { alive = false; offAssetsState(onState); };
         },
       },
 
@@ -934,5 +1388,5 @@
   });
 
   readBest(v => { best = v; });
-  preloadAssets();
+  /* 资源准备由 loading 路由启动；这里不预跑，避免在 app 未打开时联网 */
 })();
