@@ -3,7 +3,7 @@ const BUILTIN_APPS = [
     { bundlename: 'com.wujios.weather', name: '天气', icon: './assets/weather.svg', src: 'apps/weather.js', version: '1.1.5' },
     { bundlename: 'com.wujios.camera', name: '相机', icon: './assets/camera.svg', src: 'apps/camera.js', version: '1.5.0' },
     { bundlename: 'com.wujios.clock', name: '时钟', icon: './assets/clock.svg', src: 'apps/clock.js', version: '1.1.4' },
-    { bundlename: 'com.wujios.settings', name: '设置', icon: './assets/settings.svg', src: 'apps/settings.js', version: '1.1.7' },
+    { bundlename: 'com.wujios.settings', name: '设置', icon: './assets/settings.svg', src: 'apps/settings.js', version: '1.2.2' },
     { bundlename: 'com.wujios.photos', name: '图库', icon: './assets/photos.svg', src: 'apps/photos.js', version: '1.4.2' },
     { bundlename: 'com.wujios.recorder', name: '录音机', icon: './assets/recorder.svg', src: 'apps/recorder.js', version: '1.1.0' },
     { bundlename: 'com.wujios.wujigallery', name: '应用市场', icon: './assets/wujigallery.svg', src: 'apps/wujigallery.js', version: '1.0.6' },

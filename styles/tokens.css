@@ -13,6 +13,12 @@
   --wj-font: "Segoe UI",
              "PingFang SC", "Microsoft YaHei", sans-serif;
 
+  /* 锁屏时钟专用窄高字体（Roboto Flex 子集：仅 0-9 与冒号）
+     ★ 已做垂直归一化：数字 ink 拉满整个 em（ascent=upem, descent=0），
+       所以 line-height:1 时元素盒高 == 字形墨高，没有上下留白。
+     三个字重各自独立文件，避免浏览器合成加粗导致宽度漂移。 */
+  --wj-clock-font: "WJ Clock Flex", "Roboto Flex", "Segoe UI", sans-serif;
+
   --wj-fs-2xs: 16px;
   --wj-fs-xs:  18px;
   --wj-fs-sm:  20px;

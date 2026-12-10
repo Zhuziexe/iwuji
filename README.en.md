@@ -52,7 +52,7 @@ Then open <http://localhost:8080/> in your browser.
 
 ## What's Inside
 
-**System-level**: home screen with pages, draggable icons, Notification Center, Control Center (brightness / volume / always-on, etc.), light & dark themes, file system, backup & restore, app installer & store, real battery level in the status bar, and Developer Options (tap the version number 7 times).
+**System-level**: home screen with pages, draggable icons, Notification Center, Control Center (brightness / volume / always-on, etc.), wallpaper themes, file system, backup & restore, app installer & store, real battery level in the status bar, and Developer Options (tap the version number 7 times).
 
 **Built-in apps**: Calculator, Camera, Clock, File Preview, Files, Phone, Photos, Settings, Task Manager, Themes, Weather, Gallery.
 

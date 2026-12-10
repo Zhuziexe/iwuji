@@ -63,12 +63,7 @@
 
     <div class="view view--locked" id="lockedView">
       <div class="lock-content" id="lockContent">
-        <div class="lock-time">
-          <span class="lock-time__hour" id="lockHour">09</span>
-          <span class="lock-time__sep" aria-hidden="true">:</span>
-          <span class="lock-time__min" id="lockMin">41</span>
-        </div>
-        <div class="lock-date" id="lockDate">10月12日 星期一</div>
+        <!-- 内容由 lock-clock.js 按配置渲染（layout/weight/color） -->
       </div>
 
       <div class="password-panel" id="passwordPanel">
@@ -115,7 +110,6 @@
 
 
     <!-- ============ PanelSystem ============ -->
-    <div class="panel-backdrop" id="panelBackdrop"></div>
     <div class="panel-system" id="panelSystem">
       <div class="panel-track" id="panelTrack">
 
@@ -240,6 +234,7 @@
   <script src="app-code-store.js"></script>
   <script src="fs.js"></script>
   <script src="appdata.js"></script>
+  <script src="lock-clock.js"></script>
   <script src="file-opener.js"></script>
   <script src="installer.js"></script>
   <script src="desktop-layout.js"></script>
@@ -422,18 +417,17 @@
       const days = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
       const tick = () => {
         const d = new Date();
-        const hh = String(d.getHours()).padStart(2, '0');
         const mm = String(d.getMinutes()).padStart(2, '0');
-
+        /* 状态栏时间仍由这里更新 */
         document.getElementById('clock').textContent = `${d.getHours()}:${mm}`;
-        document.getElementById('lockHour').textContent = hh;
-        document.getElementById('lockMin').textContent = mm;
-        document.getElementById('lockDate').textContent =
-          `${d.getMonth() + 1}月${d.getDate()}日 ${days[d.getDay()]}`;
       };
       tick();
       setInterval(tick, 15000);
     })();
+
+    /* 锁屏时钟交给可配置模块（布局/字重/颜色），它自己更新 时/分/日期/星期 */
+    try { window.WujiLockClock?.init?.(); }
+    catch (e) { console.warn('[boot] WujiLockClock.init failed', e); }
 
     /* =========================================================
        真实电量（navigator.getBattery，不支持时回退模拟）
@@ -2489,9 +2483,11 @@
         lockedView.style.transform = '';
         lockedView.style.opacity = '';
 
-        appView.style.removeProperty('visibility');
+        osEl.dataset.unlocking = '';        appView.style.removeProperty('visibility');
         appView.style.removeProperty('opacity');
         appView.style.removeProperty('transition');
+        appView.style.removeProperty('pointer-events');
+        appView.style.removeProperty('z-index');
         homeView.style.removeProperty('visibility');
         homeView.style.removeProperty('opacity');
         homeView.style.removeProperty('transition');
@@ -2533,7 +2529,16 @@
         unlockTarget = (S.viewBeforeLock === 'app' && S.currentBundle) ? 'app' : 'home';
 
         if (!hasPassword) {
+          /* ★ 应用内息屏→亮屏→上滑失效的真正根因：
+             .view--app 的 z-index(10) 高于锁屏(5)，而且其子元素
+             .wj-app-screen.is-active 显式写了 visibility:visible /
+             pointer-events:auto —— 子级的显式值会覆盖父级 .view 的
+             visibility:hidden / pointer-events:none，于是应用画面照旧
+             盖在锁屏上并抢走 pointerdown，手势根本起不来。
+             对策：给 #os 打 data-unlocking，让 CSS 在拖拽期间放行
+             app 层（见 os.css 的 .os[data-view="locked"]:not(...)）。 */
           if (unlockTarget === 'app') {
+            osEl.dataset.unlocking = '1';
             appView.style.setProperty('visibility', 'visible');
             appView.style.opacity = '0';
           } else {
@@ -2586,8 +2591,7 @@
         const target = unlockTarget;
         const unlocked = -deltaY > 70;
 
-        if (hasPassword) {
-          lockedView.style.transition = 'transform .22s ease, opacity .22s ease';
+        if (hasPassword) {          lockedView.style.transition = 'transform .22s ease, opacity .22s ease';
           lockedView.style.transform = '';
           lockedView.style.opacity = '';
 
@@ -2629,8 +2633,11 @@
       }
 
       function cleanupViewStyles() {
+        osEl.dataset.unlocking = '';
         appView.style.removeProperty('visibility');
         appView.style.removeProperty('opacity');
+        appView.style.removeProperty('pointer-events');
+        appView.style.removeProperty('z-index');
         homeView.style.removeProperty('visibility');
         homeView.style.removeProperty('opacity');
       }
@@ -3005,7 +3012,17 @@
 
       setScreenOff(false);
 
-      S.viewBeforeLock = 'home';
+      /* ★ 开机后进入锁屏，上滑解锁回到「开机的那个 view」：
+         默认 home；若重启前停在应用里（restart 前记录过），恢复该 view。 */
+      const bootTarget = Store.get('wujios.bootTarget', null);
+      if (bootTarget == null) {
+        S.viewBeforeLock = 'home';
+      } else if (bootTarget === 'app' && S.currentBundle) {
+        S.viewBeforeLock = 'app';
+      } else {
+        S.viewBeforeLock = 'home';
+      }
+      try { Store.remove('wujios.bootTarget'); } catch { }
       setView('locked');
       setPower('running');
 
@@ -3605,15 +3622,51 @@
         if (isMenuOpen()) hideMenu();
 
         if (S.screenOff) {
+          /* ★ 开屏：只点亮屏幕，仍停在锁屏 —— 必须上滑解锁才回到原 view。
+             同时清掉解锁动画可能残留的内联 transform/opacity，
+             否则 lockedView 可能被移出屏幕或透明，看不见也滑不了。 */
           setScreenOff(false);
+          resetLockOverlayStyles();
+          setView('locked');
         } else {
           S.viewBeforeLock = S.view === 'app' ? 'app' : 'home';
           hidePasswordPanel();
           PanelSystem.close();
           WujiNotification.hideBanner?.();
+          /* ★ 息屏进锁屏前同样清残留内联样式：
+             解锁过程中会给 appView/homeView 设内联 visibility:visible，
+             它是内联样式，优先级高于 CSS 的 visibility:hidden，
+             会让 app 层（z-index:10）盖住锁屏（z-index:5），手势被吃掉。 */
+          resetLockOverlayStyles();
           setScreenOff(true);
           setView('locked');
         }
+      }
+
+      /**
+       * 清掉锁屏/下层 view 上可能残留的内联样式。
+       * 这些内联值是解锁拖拽过程写的（visibility/opacity/transform），
+       * 若中途被打断（息屏、切后台）会残留，导致锁屏不可见或手势失效。
+       */
+      function resetLockOverlayStyles() {
+        try {
+          osEl.dataset.unlocking = '';
+          const lv = document.getElementById('lockedView');
+          if (lv) {
+            lv.style.transition = '';
+            lv.style.transform = '';
+            lv.style.opacity = '';
+          }
+          const av = document.getElementById('appView');
+          if (av) {
+            av.style.removeProperty('visibility');
+            av.style.removeProperty('opacity');
+            av.style.removeProperty('pointer-events');
+            av.style.removeProperty('z-index');
+          }
+          const hv = document.getElementById('homeView');
+          if (hv) { hv.style.removeProperty('visibility'); hv.style.removeProperty('opacity'); }
+        } catch (e) { console.warn('[power] resetLockOverlayStyles', e); }
       }
 
       /* ---------- 对外 API ---------- */

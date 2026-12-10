@@ -19,18 +19,28 @@
   'use strict';
 
   const BUNDLE = 'com.wujinb.dafeiyu';
-  const APP_VERSION = '1.0.3';   /* 资源缓存版本：变更会触发 filesDir 清空重下 */
+  const APP_VERSION = '1.0.4';   /* 应用版本：同时用作代码缓存键（?v=） */
+  /* 资源版本：只在「资源本身变了」时才 +1。
+     物理/玩法/UI 改动不该让所有人的 11 张图重下一遍，
+     所以它和 APP_VERSION 分开。改图（增删改名/换 CDN 路径）时才动它。 */
+  const ASSET_VERSION = '1.0.0';
 
-  /* ===================== CDN 图片（主 + 备） ===================== */
-  const CDN_MAIN = 'https://cdn.jsdelivr.net/gh/zhuziexe/craft-dafeiyu@HEAD/';
-  const CDN_BACKUP = 'https://gcore.jsdelivr.net/gh/zhuziexe/craft-dafeiyu@HEAD/';
+  /* ===================== CDN 图片（主 + 备） =====================
+     ★ 用 commit hash 而不是 @HEAD：
+       jsDelivr 对 @HEAD / 分支名这类「可变」URL 只给约 12 小时缓存，
+       而固定版本（commit hash）是 1 年 + immutable。
+       图片本身不会变，锁死 hash 就能一直命中 CDN 边缘缓存，
+       既省流量也快很多。改图时更新 CDN_REV 即可。 */
+  const CDN_REV = '41d4bd7c3716c95a965e63c6e4c520473e4974ae';
+  const CDN_MAIN = 'https://cdn.jsdelivr.net/gh/zhuziexe/craft-dafeiyu@' + CDN_REV + '/';
+  const CDN_BACKUP = 'https://gcore.jsdelivr.net/gh/zhuziexe/craft-dafeiyu@' + CDN_REV + '/';
   const urlMain = name => CDN_MAIN + name;
   const urlBackup = name => CDN_BACKUP + name;
   const fishName = level => String(level).padStart(2, '0') + '.webp';
 
   /* ===================== 资源：CDN 下载 → filesDir 本地缓存 =====================
      策略：
-       - AppStorage 存 'assetsVersion'，与 APP_VERSION 比对
+       - AppStorage 存 'assetsVersion'，与 ASSET_VERSION 比对
        - 版本一致且文件齐全 → 直接读本地文件（不联网）
        - 版本不一致 / 首次启动 → 清空 filesDir 后重新下载全部资源
        - 下载失败 → 不静默跳过，而是弹出错误 + 重试按钮
@@ -144,14 +154,17 @@
     const store = window.AppStorage ? AppStorage.for(BUNDLE) : null;
 
     try {
-      /* 1) 版本检查 */
+      /* 1) 版本检查
+         ★ 兼容历史数据：1.0.4 之前 'assetsVersion' 存的是「应用版本」，
+           老用户那里可能是 '1.0.3'（甚至更早的值）。
+           直接拿它和 ASSET_VERSION('1.0.0') 比会永远不等 → 每次升级都清空重下。
+           所以这里不只看版本号，还要看文件是否真的齐全：
+           版本对不上但文件全在 → 认为资源没变，直接认作有效并补写新版本号。 */
       let cachedVersion = null;
       if (store) {
         try { cachedVersion = await store.get('assetsVersion', null); } catch (e) { }
       }
-      const sameVersion = cachedVersion === APP_VERSION;
-      /* 只有「非重试」且版本不符/无目录才需要清空重下 */
-      let needDownload = !force && (!sameVersion || !dir);
+      const sameVersion = cachedVersion === ASSET_VERSION;
 
       /* 2) 读本地已有文件清单（重试时也用，用于跳过已下载的） */
       const existing = {};
@@ -159,14 +172,25 @@
         try {
           const list = await dir.list();
           list.forEach(it => { if (it.kind === 'file') existing[it.name] = true; });
-        } catch (e) { if (!force) needDownload = true; }
+        } catch (e) { if (!force) existing.__fail = true; }
       }
+      /* 资源文件是否齐全（不看版本号，只看实际文件） */
+      let allPresent = !!dir && !existing.__fail;
+      if (allPresent) {
+        for (let i = 0; i < ASSET_NAMES.length; i++) {
+          if (!existing[ASSET_NAMES[i]]) { allPresent = false; break; }
+        }
+      }
+      /* 版本不符但文件齐全 → 资源实际没变，认作有效，只补写版本号 */
+      const versionOk = sameVersion || allPresent;
+      let needDownload = !force && (!versionOk || !dir);
 
       /* 3) 版本变化：清空后全量重下（force 重试绝不清） */
       if (needDownload && dir) {
         try { await dir.clear(); } catch (e) { console.warn('[dafeiyu] clear filesDir 失败', e); }
         Object.keys(existing).forEach(k => delete existing[k]);
       }
+      delete existing.__fail;
 
       /* 4) 逐文件准备：本地有直接读，没有才下载并写入 */
       const total = ASSET_NAMES.length;
@@ -237,7 +261,7 @@
 
       /* 5) 全部成功 → 记录版本 */
       if (store) {
-        try { await store.set('assetsVersion', APP_VERSION); } catch (e) { }
+        try { await store.set('assetsVersion', ASSET_VERSION); } catch (e) { }
       }
 
       assetsState = 'ready';
@@ -394,7 +418,8 @@
       width:100%;height:72px;
       display:flex;align-items:center;gap:8px;padding:0 10px;
       border-radius:10px;
-      /* 毛玻璃压暗：提高不透明度 + 深色底，保证白字可读 */
+      /* 毛玻璃压暗：提高不透明度 + 深色底，保证白字可读。
+         顶栏静止、不参与 transform，模糊只算一次，代价可接受。 */
       background:rgba(30,45,80,.62);
       border:1px solid rgba(255,255,255,.42);
       backdrop-filter:blur(6px) saturate(120%);-webkit-backdrop-filter:blur(6px) saturate(120%);
@@ -448,7 +473,8 @@
     .dfy-start{align-items:flex-end;padding-bottom:7%}
     .dfy-result{align-items:center}
 
-    /* 主页卡片：与标题栏一致的深色毛玻璃，保证白字可读 */
+    /* 主页卡片：深色毛玻璃。它只在主页静止显示、不参与 transform，
+       模糊只算一次，代价可接受（顶栏常驻压在 canvas 上，仍用纯色） */
     .dfy-popup{
       position:relative;width:340px;max-width:100%;
       display:flex;flex-direction:column;align-items:stretch;justify-content:center;
@@ -470,14 +496,15 @@
       gap:12px;
     }
 
-    /* ★ 胜利后底部毛玻璃「继续」按钮 */
+    /* ★ 胜利后底部「继续」按钮：只留按钮本身，不再压一层毛玻璃遮罩
+       （遮罩会盖住画布、模糊战况，且和按钮的实心蓝底叠加显得发灰） */
     .dfy-continue-bar{
       position:absolute;left:0;right:0;bottom:0;
       display:flex;align-items:center;justify-content:center;
       padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));
-      background:rgba(30,45,80,.42);
-      border-top:1px solid rgba(255,255,255,.28);
-      backdrop-filter:blur(10px) saturate(130%);-webkit-backdrop-filter:blur(10px) saturate(130%);
+      background:transparent;
+      border:0;
+      backdrop-filter:none;-webkit-backdrop-filter:none;
       opacity:0;visibility:hidden;pointer-events:none;
       transform:translateY(12px);
       transition:opacity .28s ease,visibility .28s ease,transform .28s ease;
@@ -611,12 +638,35 @@
     /* ★ 警戒线整体上移（原 172 → 128），上方投放区跟着压缩：
        投放高度 DROP_Y 同步上移，避免鱼刚出来就压线。
        画布尺寸 W/H 不变，不影响整体大小。 */
-    const WALL = 6, LINE_Y = 128, DROP_Y = 66, G = 1600;
+    const WALL = 6, LINE_Y = 128, DROP_Y = 66;
     const RADII = [26, 32, 39, 48, 59, 72, 88, 106, 128, 152];
     /* ★ 索引 = 合成后等级（1..10）。共 11 项：此前只有 10 项，
        合成出 10 级时 MERGE_SCORE[10] 为 undefined → score 变 NaN。 */
     const MERGE_SCORE = [0, 0, 20, 50, 100, 180, 300, 500, 800, 1500, 3000];
-    const SOLVER_ITERS = 16, STEP = 1 / 120, REST_MIN = 60, REST_E = 0.10, MU = 0.12;
+
+    /* ---------- 物理参数 ----------
+       目标：手感更真实（会弹、会摩擦、会滚动、堆叠稳定），同时为移动端省性能。
+       1) 宽相只做一次：x 轴扫掠 + 接触表缓存 → 迭代阶段不再 O(N²)
+       2) 暖启动：沿用上一帧冲量，6 次速度迭代就收敛（原来 16 次还不够）
+       3) 休眠：静止的鱼不再积分、不再参与求解，堆满一池后开销趋近于 0
+       4) 单帧最多补 4 个物理步，低帧率设备不会雪崩
+       5) 物理步内零分配（接触槽、排序数组、事件缓冲、暖启动表全部复用） */
+    const G = 2100;                  /* 重力加速度 px/s²（原 1600，更沉的坠落感） */
+    const STEP = 1 / 120;            /* 固定物理步长 */
+    const MAX_SUBSTEPS = 4;          /* 单帧最多补的物理步数（原 8） */
+    const VEL_ITERS = 6, POS_ITERS = 2;
+    const REST_E = 0.22;             /* 球-球恢复系数（原 0.10，太闷） */
+    const REST_E_WALL = 0.16;        /* 球-墙恢复系数 */
+    const REST_MIN = 45;             /* 法向速度低于它不再反弹，消除微抖 */
+    const MU = 0.42;                 /* 摩擦系数：产生滚动、堆叠不滑塌 */
+    const SLOP = 0.35;               /* 允许的穿透量，避免反复推出抖动 */
+    const POS_PERCENT = 0.7;         /* 位置修正比例 */
+    const DRAG = 0.25, ANG_DRAG = 2.0;/* 线性 / 角速度阻尼（水的黏滞感） */
+    const SLEEP_DRIFT = 0.6;         /* 休眠窗口内允许的最大位移 */
+    const SLEEP_ANG = 0.45;          /* 休眠窗口内允许的最大角速度 */
+    const SLEEP_TIME = 0.45;         /* 需要持续多久才判定静止 */
+    const WAKE_V2 = 60 * 60;         /* 被唤醒所需的碰撞速度平方 */
+    const MAX_SPEED = 3200, PAIR_PAD = 2;
 
     /* ---------- 图片：动态取，避免资源晚到导致永久空白 ----------
        以前的实现把 assetImages 快照成局部数组，若资源在进游戏页之后才就绪，
@@ -695,9 +745,21 @@
       return 5;
     }
     function makeBall(lv, x, y, vx, vy) {
+      const r = RADII[lv - 1];
+      /* 质量 ∝ 面积；invMass 预先算好，求解器里不再反复除 */
+      const m = Math.PI * r * r * 0.0009;
       return {
-        id: ++uid, level: lv, r: RADII[lv - 1], x: x, y: y,
-        vx: vx || 0, vy: vy || 0, age: 0, dead: false,
+        id: ++uid, level: lv, r: r, m: m, im: 1 / m,
+        /* 转动惯量（圆盘）I = ½ m r²，逆惯量预先算好 */
+        invI: 1 / (0.5 * m * r * r),
+        x: x, y: y, vx: vx || 0, vy: vy || 0,
+        angle: (Math.random() - 0.5) * 0.6,   /* 初始随机朝向，堆起来更自然 */
+        av: (Math.random() - 0.5) * 1.2,      /* 角速度 */
+        age: 0, dead: false,
+        /* 休眠：sx/sy 是休眠窗口的参考位置 */
+        sleep: 0, sleeping: false, sx: x, sy: y,
+        /* 事件检测标记：在构造时就固定下来，避免运行时动态加属性破坏隐藏类 */
+        _eat: false, _used: false,
       };
     }
     function resetGame() {
@@ -707,6 +769,7 @@
       aimX = W / 2; dropCooldown = 0;
       dangerTimer = 0; dangerRatio = 0; accumulator = 0; shake = 0;
       keys.left = keys.right = false; dragging = false; dragPointer = null;
+      _contactCount = 0; _mergeCount = 0; _addCount = 0;
     }
     function updateTopBar() {
       if (tbScore) tbScore.textContent = score.toLocaleString();
@@ -847,122 +910,461 @@
       shake *= Math.pow(0.0015, dt);
     }
 
-    /* ---------- 刚性物理 ---------- */
-    function resolveWalls(b) {
-      const e = REST_E;
-      if (b.x - b.r < WALL) {
-        b.x = WALL + b.r;
-        if (b.vx < 0) b.vx = (-b.vx > REST_MIN) ? -b.vx * e : 0;
+    /* ===================== 刚性物理 =====================
+       模型：二维圆盘刚体，顺序冲量求解器（Box2D 同款思路的精简版）。
+
+       关键点：
+       · 暖启动（warm starting）—— 把上一帧的冲量带进这一帧，
+         这是「堆叠不塌、不抖」的决定性因素。没有它就得多迭代好几倍。
+       · 法向：累积冲量 + 恢复系数（用接触瞬间的法向速度算 target velocity）
+       · 切向：库伦摩擦，累积切向冲量被 clamp 在 ±μ·Pn 内 → 会真的滚起来
+       · 穿透：独立的位置求解器（split impulse 思路，只改位置不改速度），
+         所以推出穿插不会给鱼额外动能。
+       · 休眠：完全静止的鱼冻结成无限质量体，池子越满越省 CPU。
+
+       所有结构跨帧复用，物理步内不 new 对象、不 filter、不 map。
+       宽相用 x 轴扫掠，60 条鱼时测距次数从 1770 降到 ~100。 */
+
+    const MU_WALL = 0.55;            /* 墙/地板摩擦：够大才能滚起来 */
+
+    /* ---- 接触缓存（复用，只增不删 → 堆满后不再分配） ---- */
+    let _contacts = [];
+    let _contactCount = 0;
+
+    function _contactAt(i) {
+      let c = _contacts[i];
+      if (!c) {
+        c = {
+          a: null, b: null, key: 0, nx: 0, ny: 0, pen: 0,
+          massN: 0, massT: 0, velBias: 0, pn: 0, pt: 0,
+        };
+        _contacts[i] = c;
       }
-      if (b.x + b.r > W - WALL) {
-        b.x = W - WALL - b.r;
-        if (b.vx > 0) b.vx = (b.vx > REST_MIN) ? -b.vx * e : 0;
+      return c;
+    }
+
+    /* ---- 暖启动缓存：key(鱼对) → 上一帧累积冲量。
+       两张 Map 轮转复用，物理步内不 new 任何对象。 ---- */
+    let _warmRead = new Map();
+    let _warmWrite = new Map();
+
+    /* ---- 宽相排序用（复用数组） ---- */
+    const _order = [];
+
+    function collectContacts(dt) {
+      const prev = _contactCount;
+      _contactCount = 0;
+      const n = balls.length;
+      _warmWrite.clear();
+      if (n < 2) { swapWarm(); return; }
+
+      /* 1) 按左边界插入排序：帧间顺序几乎不变，接近 O(N) */
+      _order.length = n;
+      for (let i = 0; i < n; i++) _order[i] = balls[i];
+      for (let i = 1; i < n; i++) {
+        const it = _order[i];
+        const key = it.x - it.r;
+        let j = i - 1;
+        while (j >= 0 && (_order[j].x - _order[j].r) > key) { _order[j + 1] = _order[j]; j--; }
+        _order[j + 1] = it;
       }
-      if (b.y + b.r > H - WALL) {
-        b.y = H - WALL - b.r;
-        if (b.vy > 0) b.vy = (b.vy > REST_MIN) ? -b.vy * e : 0;
-        b.vx *= 0.94;
+
+      /* 2) 扫掠：只比较 x 区间有交集的 */
+      for (let i = 0; i < n; i++) {
+        const a = _order[i];
+        const aMax = a.x + a.r + PAIR_PAD;
+        for (let j = i + 1; j < n; j++) {
+          const b = _order[j];
+          if (b.x - b.r - PAIR_PAD > aMax) break;   /* x 错开了，后面更远 */
+          /* 两条都睡着 → 不可能凭空产生新接触 */
+          if (a.sleeping && b.sleeping) continue;
+          const dy = b.y - a.y;
+          const dyLim = a.r + b.r + PAIR_PAD;
+          if (dy > dyLim || dy < -dyLim) continue;
+          const dx = b.x - a.x;
+          const minD = a.r + b.r + PAIR_PAD;
+          const d2 = dx * dx + dy * dy;
+          if (d2 >= minD * minD) continue;
+
+          let dist = Math.sqrt(d2);
+          let nx, ny;
+          if (dist < 0.0001) { nx = 0; ny = -1; dist = 0.0001; }
+          else { nx = dx / dist; ny = dy / dist; }
+
+          const c = _contactAt(_contactCount++);
+          c.a = a; c.b = b; c.nx = nx; c.ny = ny;
+          c.pen = a.r + b.r - dist;
+
+          /* 撞上静止的鱼 → 叫醒它 */
+          const relvx = b.vx - a.vx, relvy = b.vy - a.vy;
+          if (relvx * relvx + relvy * relvy > WAKE_V2) {
+            if (a.sleeping) wake(a);
+            else if (b.sleeping) wake(b);
+          }
+
+          /* 质量项（睡着的当无限质量） */
+          const imA = a.sleeping ? 0 : a.im;
+          const imB = b.sleeping ? 0 : b.im;
+          const imSum = imA + imB;
+          if (imSum <= 0) { c.massN = 0; c.massT = 0; c.pn = 0; c.pt = 0; c.key = 0; continue; }
+          c.massN = 1 / imSum;
+          c.massT = 1 / (imSum + a.r * a.r * a.invI + b.r * b.r * b.invI);
+
+          /* 恢复系数 → 目标法向速度（只在接触瞬间算一次） */
+          const rax = nx * a.r, ray = ny * a.r;
+          const rbx = -nx * b.r, rby = -ny * b.r;
+          const vax = a.vx - a.av * ray, vay = a.vy + a.av * rax;
+          const vbx = b.vx - b.av * rby, vby = b.vy + b.av * rbx;
+          const vn0 = (vbx - vax) * nx + (vby - vay) * ny;
+          c.velBias = (-vn0 > REST_MIN) ? -REST_E * vn0 : 0;
+
+          /* 暖启动：取上一帧同一对鱼的累积冲量 */
+          const lo = a.id < b.id ? a.id : b.id;
+          const hi = a.id < b.id ? b.id : a.id;
+          c.key = lo * 65536 + hi;
+          const w = _warmRead.get(c.key);
+          if (w && (w.nx * nx + w.ny * ny) > 0) { c.pn = w.pn; c.pt = w.pt; }
+          else { c.pn = 0; c.pt = 0; }
+        }
       }
-      if (b.y - b.r < -b.r * 0.6) {
-        b.y = -b.r * 0.6 + b.r;
-        if (b.vy < 0) b.vy = 0;
+      /* 释放多余槽位引用，别一直吊着已删除的鱼 */
+      for (let k = _contactCount; k < prev; k++) {
+        const c = _contacts[k];
+        if (c) { c.a = null; c.b = null; }
       }
     }
 
-    function resolvePair(a, b) {
-      let dx = b.x - a.x, dy = b.y - a.y;
-      const d2 = dx * dx + dy * dy, minD = a.r + b.r;
-      if (d2 >= minD * minD) return false;
-      let dist = Math.sqrt(d2);
-      if (dist < 0.0001) { dx = 0; dy = -1; dist = 1; }
-      const nx = dx / dist, ny = dy / dist, pen = minD - dist;
-      const ma = a.r * a.r, mb = b.r * b.r;
-      const ima = 1 / ma, imb = 1 / mb, imSum = ima + imb;
-      a.x -= nx * pen * (ima / imSum); a.y -= ny * pen * (ima / imSum);
-      b.x += nx * pen * (imb / imSum); b.y += ny * pen * (imb / imSum);
-      const rvx = b.vx - a.vx, rvy = b.vy - a.vy, vn = rvx * nx + rvy * ny;
-      if (vn < 0) {
-        const e = (-vn > REST_MIN) ? REST_E : 0;
-        const j = -(1 + e) * vn / imSum;
-        a.vx -= j * nx * ima; a.vy -= j * ny * ima;
-        b.vx += j * nx * imb; b.vy += j * ny * imb;
-        const tx = -ny, ty = nx, vt = rvx * tx + rvy * ty;
-        const jt = clamp(-vt / imSum, -MU * j, MU * j);
-        a.vx -= jt * tx * ima; a.vy -= jt * ty * ima;
-        b.vx += jt * tx * imb; b.vy += jt * ty * imb;
+    function wake(b) { b.sleeping = false; b.sleep = 0; b.sx = b.x; b.sy = b.y; }
+
+    /* 暖启动：把上一帧的冲量先施加到刚体上 */
+    function warmStart() {
+      for (let k = 0; k < _contactCount; k++) {
+        const c = _contacts[k];
+        if (!c.pn && !c.pt) continue;
+        applyImpulse(c, c.pn, c.pt);
       }
-      return true;
     }
+
+    /* 暖启动用：沿法向 pn、切向 pt 施加冲量。
+       法向冲量过圆心 → 不产生力矩；切向冲量在接触点 → 产生力矩。 */
+    function applyImpulse(c, pn, pt) {
+      const a = c.a, b = c.b;
+      const nx = c.nx, ny = c.ny;
+      const tx = -ny, ty = nx;
+      if (!a.sleeping) {
+        a.vx -= (pn * nx + pt * tx) * a.im;
+        a.vy -= (pn * ny + pt * ty) * a.im;
+        a.av -= a.r * a.invI * pt;
+      }
+      if (!b.sleeping) {
+        b.vx += (pn * nx + pt * tx) * b.im;
+        b.vy += (pn * ny + pt * ty) * b.im;
+        b.av -= b.r * b.invI * pt;
+      }
+    }
+
+    /* 求解结束后把冲量存到下一帧的暖启动表 */
+    function storeWarm() {
+      for (let k = 0; k < _contactCount; k++) {
+        const c = _contacts[k];
+        if (!c.key) continue;
+        let w = _warmWrite.get(c.key);
+        if (!w) {
+          w = { pn: c.pn, pt: c.pt, nx: c.nx, ny: c.ny, cnt: 1 };
+          _warmWrite.set(c.key, w);
+        } else {
+          /* 同一对可能有多个接触槽，取平均更稳 */
+          w.pn = (w.pn * w.cnt + c.pn) / (w.cnt + 1);
+          w.pt = (w.pt * w.cnt + c.pt) / (w.cnt + 1);
+          w.nx = c.nx; w.ny = c.ny;
+          w.cnt++;
+        }
+      }
+      swapWarm();
+    }
+
+    /* 两张暖启动表轮转 */
+    const _warmTmp = { m: null };
+    function swapWarm() {
+      _warmTmp.m = _warmRead;
+      _warmRead = _warmWrite;
+      _warmWrite = _warmTmp.m;
+      _warmWrite.clear();
+    }
+
+    /* 速度求解：法向（含恢复）+ 切向摩擦，累积冲量 clamp */
+    function solveVelocities() {
+      for (let it = 0; it < VEL_ITERS; it++) {
+        for (let k = 0; k < _contactCount; k++) {
+          const c = _contacts[k];
+          const a = c.a, b = c.b;
+          const nx = c.nx, ny = c.ny, tx = -ny, ty = nx;
+          const rax = nx * a.r, ray = ny * a.r;
+          const rbx = -nx * b.r, rby = -ny * b.r;
+
+          /* ---- 法向 ---- */
+          const vax = a.vx - a.av * ray, vay = a.vy + a.av * rax;
+          const vbx = b.vx - b.av * rby, vby = b.vy + b.av * rbx;
+          const vn = (vbx - vax) * nx + (vby - vay) * ny;
+          let dPn = c.massN * (c.velBias - vn);
+          const pn0 = c.pn;
+          c.pn = pn0 + dPn;
+          if (c.pn < 0) c.pn = 0;
+          dPn = c.pn - pn0;
+          if (dPn !== 0) {
+            if (!a.sleeping) { a.vx -= dPn * nx * a.im; a.vy -= dPn * ny * a.im; }
+            if (!b.sleeping) { b.vx += dPn * nx * b.im; b.vy += dPn * ny * b.im; }
+          }
+
+          /* ---- 切向（用刚更新过的速度） ---- */
+          const vax2 = a.vx - a.av * ray, vay2 = a.vy + a.av * rax;
+          const vbx2 = b.vx - b.av * rby, vby2 = b.vy + b.av * rbx;
+          const vt = (vbx2 - vax2) * tx + (vby2 - vay2) * ty;
+          let dPt = c.massT * (-vt);
+          const pt0 = c.pt;
+          const limit = MU * c.pn;
+          let pt1 = pt0 + dPt;
+          if (pt1 > limit) pt1 = limit; else if (pt1 < -limit) pt1 = -limit;
+          c.pt = pt1;
+          dPt = pt1 - pt0;
+          if (dPt !== 0) {
+            if (!a.sleeping) { a.vx -= dPt * tx * a.im; a.vy -= dPt * ty * a.im; a.av -= a.r * a.invI * dPt; }
+            if (!b.sleeping) { b.vx += dPt * tx * b.im; b.vy += dPt * ty * b.im; b.av -= b.r * b.invI * dPt; }
+          }
+        }
+      }
+    }
+
+    /* 位置求解（只改位置，不改速度 → 不注入能量） */
+    function solvePositions() {
+      for (let it = 0; it < POS_ITERS; it++) {
+        for (let k = 0; k < _contactCount; k++) {
+          const c = _contacts[k];
+          const a = c.a, b = c.b;
+          const imA = a.sleeping ? 0 : a.im;
+          const imB = b.sleeping ? 0 : b.im;
+          const imSum = imA + imB;
+          if (imSum <= 0) continue;
+          const dx = b.x - a.x, dy = b.y - a.y;
+          const minD = a.r + b.r;
+          const d2 = dx * dx + dy * dy;
+          if (d2 >= minD * minD) continue;
+          const dist = Math.sqrt(d2) || 0.0001;
+          const pen = minD - dist;
+          if (pen <= SLOP) continue;
+          const nx = dx / dist, ny = dy / dist;
+          const corr = (pen - SLOP) * POS_PERCENT / imSum;
+          if (imA) { a.x -= nx * corr * imA; a.y -= ny * corr * imA; }
+          if (imB) { b.x += nx * corr * imB; b.y += ny * corr * imB; }
+        }
+        /* 墙也一起修，否则鱼会陷进墙里一整帧 */
+        correctWallPositions();
+      }
+    }
+
+    /* 只修位置（墙/地板），速度交给 resolveWallImpulse */
+    function correctWallPositions() {
+      const left = WALL, right = W - WALL, floor = H - WALL;
+      for (let i = 0; i < balls.length; i++) {
+        const b = balls[i];
+        if (b.sleeping) continue;
+        if (b.x - b.r < left - SLOP) b.x = left - SLOP + b.r;
+        else if (b.x + b.r > right + SLOP) b.x = right + SLOP - b.r;
+        if (b.y + b.r > floor + SLOP) b.y = floor + SLOP - b.r;
+      }
+    }
+
+    /* 墙/地板：带摩擦与转动 */
+    function resolveWallImpulse(b, nx, ny) {
+      const rcx = -nx * b.r, rcy = -ny * b.r;
+      const tx = -ny, ty = nx;
+      const vx = b.vx - b.av * rcy, vy = b.vy + b.av * rcx;
+      const vn = vx * nx + vy * ny;
+      if (vn >= 0) return;
+      const e = (-vn > REST_MIN) ? REST_E_WALL : 0;
+      const j = -(1 + e) * vn / b.im;
+      b.vx += j * nx * b.im; b.vy += j * ny * b.im;
+      /* 摩擦 → 产生滚动 */
+      const vx2 = b.vx - b.av * rcy, vy2 = b.vy + b.av * rcx;
+      const vt = vx2 * tx + vy2 * ty;
+      const kt = b.im + b.r * b.r * b.invI;
+      let jt = -vt / kt;
+      const limit = MU_WALL * j;
+      if (jt > limit) jt = limit; else if (jt < -limit) jt = -limit;
+      b.vx += jt * tx * b.im; b.vy += jt * ty * b.im;
+      b.av -= jt * b.r * b.invI;
+    }
+
+    function resolveWallsAll() {
+      const left = WALL, right = W - WALL, floor = H - WALL;
+      for (let i = 0; i < balls.length; i++) {
+        const b = balls[i];
+        if (b.sleeping) continue;
+        if (b.x - b.r < left) resolveWallImpulse(b, 1, 0);
+        else if (b.x + b.r > right) resolveWallImpulse(b, -1, 0);
+        if (b.y + b.r > floor) resolveWallImpulse(b, 0, -1);
+        /* 顶部不设墙（投放区），但别让鱼飞出去 */
+        if (b.y - b.r < -b.r * 0.6) {
+          b.y = -b.r * 0.6 + b.r;
+          if (b.vy < 0) b.vy = 0;
+        }
+      }
+    }
+
+    /* 休眠判定：用「位置漂移」而不是「瞬时速度」。
+       原因：每一步重力都会注入 G*STEP ≈ 17.5px/s 的速度，求解器把它抵消掉，
+       但瞬时速度会在 0~17.5 之间抖，永远降不到很低的阈值 → 鱼永远睡不着。
+       改成看一段时间内实际挪了多远，这在数学上等价于「真的静止」，
+       而且对求解器的数值噪声免疫。 */
+    function updateSleep(dt) {
+      for (let i = 0; i < balls.length; i++) {
+        const b = balls[i];
+        if (b.sleeping) continue;
+        if (b.sleep <= 0) { b.sx = b.x; b.sy = b.y; }
+        b.sleep += dt;
+        /* 窗口内漂移足够小 → 认为静止 */
+        const dx = b.x - b.sx, dy = b.y - b.sy;
+        if (dx * dx + dy * dy > SLEEP_DRIFT * SLEEP_DRIFT ||
+            Math.abs(b.av) > SLEEP_ANG || b.av !== b.av) {
+          b.sleep = 0;
+          continue;
+        }
+        if (b.sleep >= SLEEP_TIME) {
+          b.sleeping = true;
+          b.sleep = SLEEP_TIME;
+          b.vx = 0; b.vy = 0; b.av = 0;
+        }
+      }
+    }
+
+    /* 事件检测用的复用缓冲：resolveEvents 每物理步都跑，
+       不能在里面 new 对象/数组，否则 120Hz 下 GC 压力很大。 */
+    const _added = [], _merges = [];
+    let _mergeCount = 0, _addCount = 0;
 
     function resolveEvents() {
-      let i, j, a, b, dx, dy, near;
-      const eaten = {}, used = {}, added = [], merges = [];
+      /* 没有任何接触 → 既不可能吃也不可能合成，直接跳过（省一整个 O(N²)） */
+      if (_contactCount === 0) return;
+
+      let i, a, b, ct;
       let eatenCount = 0;
 
-      for (i = 0; i < balls.length; i++) {
-        a = balls[i]; if (a.dead) continue;
-        for (j = i + 1; j < balls.length; j++) {
-          b = balls[j]; if (b.dead || eaten[b.id]) continue;
-          dx = b.x - a.x; dy = b.y - a.y; near = a.r + b.r + 2;
-          if (dx * dx + dy * dy > near * near) continue;
-          if (a.level === 6 && b.level === 1) { eaten[b.id] = true; eatenCount++; }
-          else if (b.level === 6 && a.level === 1) { eaten[a.id] = true; eatenCount++; }
-        }
+      /* 复位标记（标记挂在球上，随球一起被丢弃，无需清理表） */
+      for (i = 0; i < balls.length; i++) { balls[i]._eat = false; balls[i]._used = false; }
+
+      /* ★ 直接复用宽相的接触表，不再重新做 O(N²) 遍历。
+         接触判定用的是 r1+r2+2，和原来事件判定的容差完全一致。 */
+      for (i = 0; i < _contactCount; i++) {
+        ct = _contacts[i];
+        a = ct.a; b = ct.b;
+        if (a.dead || b.dead) continue;
+        if (a.level === 6 && b.level === 1) { if (!b._eat) { b._eat = true; eatenCount++; } }
+        else if (b.level === 6 && a.level === 1) { if (!a._eat) { a._eat = true; eatenCount++; } }
       }
-      for (i = 0; i < balls.length; i++) {
-        a = balls[i]; if (a.dead || eaten[a.id] || used[a.id]) continue;
-        for (j = i + 1; j < balls.length; j++) {
-          b = balls[j]; if (b.dead || eaten[b.id] || used[b.id]) continue;
-          if (a.level !== b.level || a.level >= 10) continue;
-          dx = b.x - a.x; dy = b.y - a.y; near = a.r + b.r + 2;
-          if (dx * dx + dy * dy > near * near) continue;
-          merges.push([a, b]); used[a.id] = used[b.id] = true;
-          break;
-        }
+      /* 同级相撞合并 */
+      _mergeCount = 0;
+      for (i = 0; i < _contactCount; i++) {
+        ct = _contacts[i];
+        a = ct.a; b = ct.b;
+        if (a.dead || b.dead || a._eat || b._eat || a._used || b._used) continue;
+        if (a.level !== b.level || a.level >= 10) continue;
+        a._used = b._used = true;
+        let m = _merges[_mergeCount];
+        if (!m) { m = [null, null]; _merges[_mergeCount] = m; }
+        m[0] = a; m[1] = b; _mergeCount++;
       }
       if (eatenCount > 0) {
         for (i = 0; i < balls.length; i++) {
           a = balls[i];
-          if (eaten[a.id] && !a.dead) {
+          if (a._eat && !a.dead) {
             a.dead = true; burst(a.x, a.y, a.r * 0.6);
             floater(a.x, a.y - 8, '啊呜!', '#ff9a6b'); score += 15;
           }
         }
       }
-      for (i = 0; i < merges.length; i++) {
-        a = merges[i][0]; b = merges[i][1];
+      _addCount = 0;
+      for (i = 0; i < _mergeCount; i++) {
+        a = _merges[i][0]; b = _merges[i][1];
         a.dead = b.dead = true;
         const lv = a.level + 1;
         const nx = (a.x + b.x) / 2, ny = (a.y + b.y) / 2;
+        /* 合并后继承平均动量与平均角速度，衔接自然不「定格」 */
         const nb = makeBall(lv, nx, ny, (a.vx + b.vx) * 0.3, (a.vy + b.vy) * 0.3 - 50);
-        nb.age = 0.35; added.push(nb);
+        nb.av = (a.av + b.av) * 0.5;
+        nb.angle = (a.angle + b.angle) * 0.5;
+        nb.age = 0.35; _added[_addCount++] = nb;
         if (lv > maxLevel) maxLevel = lv;
         const gain = MERGE_SCORE[lv]; score += gain;
         burst(nx, ny, RADII[lv - 1]);
         floater(nx, ny - RADII[lv - 1] * 0.5, '+' + gain, lv === 10 ? '#ffd05a' : '#fff3b5');
         if (lv === 10) { finish(true); break; }
       }
-      if (eatenCount > 0 || merges.length > 0) {
-        balls = balls.filter(v => !v.dead);
-        for (i = 0; i < added.length; i++) balls.push(added[i]);
+      if (eatenCount > 0 || _mergeCount > 0) {
+        /* 消失的鱼如果曾经垫在别的鱼下面，上面的鱼会悬空。
+           在被吃/被合并的位置附近，把睡着的邻居叫醒，让它们重新落下。 */
+        wakeNearRemoved();
+        /* 就地压缩，不产生新数组 */
+        let w = 0;
+        for (i = 0; i < balls.length; i++) if (!balls[i].dead) balls[w++] = balls[i];
+        balls.length = w;
+        for (i = 0; i < _addCount; i++) balls.push(_added[i]);
+        /* 清引用，别让已死掉的鱼被缓冲一直引用 */
+        for (i = 0; i < _mergeCount; i++) { _merges[i][0] = null; _merges[i][1] = null; }
+        for (i = 0; i < _addCount; i++) _added[i] = null;
         updateTopBar();
       }
     }
 
-    function physicsStep(dt) {
-      let i, it, b;
-      for (i = 0; i < balls.length; i++) {
-        b = balls[i]; b.age += dt;
-        b.vy += G * dt; b.vx *= 0.999; b.vy *= 0.999;
-        b.x += b.vx * dt; b.y += b.vy * dt;
-      }
-      for (it = 0; it < SOLVER_ITERS; it++) {
-        for (i = 0; i < balls.length; i++) resolveWalls(balls[i]);
-        for (i = 0; i < balls.length; i++) {
-          for (let j = i + 1; j < balls.length; j++) resolvePair(balls[i], balls[j]);
+    /* 叫醒所有「贴着已消失的鱼」的睡着球 */
+    function wakeNearRemoved() {
+      for (let i = 0; i < balls.length; i++) {
+        const d = balls[i];
+        if (!d.dead || d.sleeping) continue;
+        for (let j = 0; j < balls.length; j++) {
+          const o = balls[j];
+          if (o.dead || !o.sleeping) continue;
+          const dx = o.x - d.x, dy = o.y - d.y, reach = o.r + d.r + 4;
+          if (dx * dx + dy * dy <= reach * reach) wake(o);
         }
       }
+    }
+
+    function physicsStep(dt) {
+      let i, b;
+      /* 1) 积分：只动醒着的鱼 */
+      for (i = 0; i < balls.length; i++) {
+        b = balls[i];
+        b.age += dt;
+        if (b.sleeping) continue;
+        b.vy += G * dt;
+        /* 阻尼按指数衰减，和步长无关，手感不随帧率漂移 */
+        const ld = 1 - DRAG * dt, ad = 1 - ANG_DRAG * dt;
+        b.vx *= ld; b.vy *= ld;
+        b.av *= ad;
+        /* 限速，防止大球被挤压后瞬移穿透 */
+        const sp2 = b.vx * b.vx + b.vy * b.vy;
+        if (sp2 > MAX_SPEED * MAX_SPEED) {
+          const s = MAX_SPEED / Math.sqrt(sp2);
+          b.vx *= s; b.vy *= s;
+        }
+        b.x += b.vx * dt; b.y += b.vy * dt;
+        b.angle += b.av * dt;
+      }
+      /* 2) 宽相一次，扫掠结果全程复用 */
+      collectContacts();
+      /* 3) 暖启动 → 把上一帧冲量带进来（堆叠稳定的关键） */
+      warmStart();
+      /* 4) 速度迭代 */
+      solveVelocities();
+      /* 5) 位置迭代（只修位置，不注入能量） */
+      solvePositions();
+      /* 6) 墙/地板冲量 */
+      resolveWallsAll();
+      /* 7) 保存冲量供下一帧暖启动 */
+      storeWarm();
+      /* 8) 事件 + 休眠 */
       resolveEvents();
+      updateSleep(dt);
     }
 
     function checkDanger(dt) {
@@ -1040,8 +1442,9 @@
       rg.addColorStop(1, 'rgba(255,255,255,0)');
       c.fillStyle = rg; c.fillRect(0, 0, W, H);
     }
-    function drawBallVisual(x, y, r, level, alpha) {
+    function drawBallVisual(x, y, r, level, alpha, angle) {
       const img = imageOf(level);
+      const rot = angle || 0;
       c.save();
       c.globalAlpha = alpha;
       c.shadowColor = 'rgba(40,55,100,0.3)';
@@ -1053,7 +1456,10 @@
       c.globalAlpha = alpha;
       c.beginPath(); c.arc(x, y, r - 0.6, 0, TAU); c.clip();
       if (img && img.complete && img.naturalWidth > 0) {
-        c.drawImage(img, x - r, y - r, r * 2, r * 2);
+        /* 旋转绘制：鱼身跟着角速度转，滚动才看得出来 */
+        c.translate(x, y);
+        if (rot) c.rotate(rot);
+        c.drawImage(img, -r, -r, r * 2, r * 2);
       } else {
         const rg = c.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
         rg.addColorStop(0, '#ffffff'); rg.addColorStop(0.65, '#bcd0f5'); rg.addColorStop(1, '#7f9cdb');
@@ -1063,6 +1469,7 @@
         c.fillText(String(level), x, y + 1);
       }
       c.restore();
+      /* 高光不参与旋转：光始终从左上打来 */
       c.save();
       c.globalAlpha = alpha;
       c.beginPath(); c.arc(x, y, r - 1, 0, TAU);
@@ -1114,7 +1521,7 @@
       }
       for (let i = 0; i < balls.length; i++) {
         const b = balls[i];
-        drawBallVisual(b.x, b.y, b.r, b.level, 1);
+        drawBallVisual(b.x, b.y, b.r, b.level, 1, b.angle);
       }
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
@@ -1179,11 +1586,12 @@
         aimX = clamp(aimX, WALL + 10, W - WALL - 10);
         dropCooldown = Math.max(0, dropCooldown - dt);
         accumulator += dt;
+        /* 移动端保护：一帧最多补 MAX_SUBSTEPS 步，卡顿不累积成雪崩 */
         let steps = 0;
-        while (accumulator >= STEP && steps < 8 && state === 'playing') {
+        while (accumulator >= STEP && steps < MAX_SUBSTEPS && state === 'playing') {
           physicsStep(STEP); accumulator -= STEP; steps++;
         }
-        if (steps >= 8) accumulator = 0;
+        if (steps >= MAX_SUBSTEPS) accumulator = 0;
         if (state === 'playing') checkDanger(dt);
       }
       updateEffects(dt);

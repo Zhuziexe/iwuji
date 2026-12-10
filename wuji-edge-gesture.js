@@ -20,7 +20,7 @@
   const SVG_CHEVRON_RIGHT = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4l8 8-8 8"/></svg>`;
   const SVG_HOME = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>`;
 
-  const HOLD_MS = 1200;
+  const HOLD_MS = 1000;
   const EDGE_W = 30;          // 边缘激活区宽度(px)
   const DIR_LOCK = 10;        // 方向锁定阈值(px)
   const DEFAULT_THRESHOLD = 70; // 默认触发阈值(px)
@@ -48,21 +48,18 @@
     handle.dataset.side = 'left';
     handle.dataset.icon = 'back';
     handle.innerHTML = `
-      <svg class="wj-edge-handle__curve" viewBox="0 0 36 120" preserveAspectRatio="none" aria-hidden="true">
-        <path class="wj-edge-handle__curve-path" d=""></path>
-      </svg>
-      <div class="wj-edge-handle__icon"></div>
-    `;
+  <svg class="wj-edge-handle__curve" viewBox="0 0 45 150" preserveAspectRatio="none" aria-hidden="true">
+    <path class="wj-edge-handle__curve-path" d=""></path>
+  </svg>
+  <div class="wj-edge-handle__icon"></div>
+`;
+
     const curveEl = handle.querySelector('.wj-edge-handle__curve-path');
     const iconEl = handle.querySelector('.wj-edge-handle__icon');
     host.appendChild(handle);
 
-    /* 平滑曲线：两段三次贝塞尔拼成的"月牙"。
-    关键：端点处控制点与端点同 x（切线竖直，与机身边框相切 → 无折角）；
-    中段两段在 (24,50) 处切线同为竖直 → 衔接处也无折角。
-       整体像边框被向外拉弯：上下贴边、中段凸出，连续一整条。 */
-    const CURVE_LEFT = 'M 0 0 C 0 24, 30 36, 30 60 C 30 84, 0 96, 0 120 Z';
-    const CURVE_RIGHT = 'M 36 0 C 36 24, 6 36, 6 60 C 6 84, 36 96, 36 120 Z';
+    const CURVE_LEFT = 'M 0 0 C 0 30, 37.5 45, 37.5 75 C 37.5 105, 0 120, 0 150 Z';
+    const CURVE_RIGHT = 'M 45 0 C 45 30, 7.5 45, 7.5 75 C 7.5 105, 45 120, 45 150 Z';
 
     function setIcon(side, type) {
       handle.dataset.side = side;

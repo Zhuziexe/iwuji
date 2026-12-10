@@ -562,6 +562,10 @@
         <span>不息屏</span>
         <span class="tb-menu__state" id="wakeState">关</span>
       </button>
+      <button class="tb-menu__item" id="persistBtn" type="button" role="menuitem">
+        <span>持久化存储</span>
+        <span class="tb-menu__state" id="persistState">关</span>
+      </button>
 
       <div class="tb-menu__sep"></div>
 
@@ -738,9 +742,11 @@
       if (e.key === 'Escape' && !tbMenu.hidden) closeMenu();
     });
 
+    /* 点击菜单项后关闭；「不息屏」「持久化存储」是开关，点了不关菜单 */
+    const MENU_STAY_OPEN = ['wakeBtn', 'persistBtn'];
     tbMenu.querySelectorAll('.tb-menu__item').forEach(el => {
       el.addEventListener('click', () => {
-        if (el.id === 'wakeBtn') return;
+        if (MENU_STAY_OPEN.includes(el.id)) return;
         closeMenu();
       });
     });
@@ -842,6 +848,65 @@
 
     if (wakeEnabled) requestWake();
     updateWakeBtn();
+
+    /* =========================================================
+       持久化存储（必须在顶层页面申请，iframe 内浏览器一律拒绝）
+
+       为什么放在外层：「持久化配额」是按源算的，而且 Chrome 拒绝非顶层
+       上下文发起的申请。iwuji_neo.html 与 wujios.html 同源，所以在外层
+       申请同样作用于 WujiOS 里的 OPFS/IndexedDB。
+       ========================================================= */
+    const persistBtn = document.getElementById('persistBtn');
+    const persistStateEl = document.getElementById('persistState');
+
+    const persistSupported = !!(navigator.storage && navigator.storage.persist);
+
+    function updatePersistBtn(on) {
+      if (!persistStateEl) return;
+      if (!persistSupported) {
+        persistStateEl.textContent = '不支持';
+        persistStateEl.classList.remove('is-on');
+        if (persistBtn) persistBtn.disabled = true;
+        return;
+      }
+      persistStateEl.textContent = on ? '开' : '关';
+      persistStateEl.classList.toggle('is-on', !!on);
+    }
+
+    async function refreshPersist() {
+      if (!persistSupported) { updatePersistBtn(false); return; }
+      try {
+        const on = await navigator.storage.persisted();
+        updatePersistBtn(on);
+      } catch { updatePersistBtn(false); }
+    }
+
+    async function requestPersist() {
+      if (!persistSupported) return;
+      let already = false;
+      try { already = await navigator.storage.persisted(); } catch { }
+      if (already) { updatePersistBtn(true); return; }
+
+      /* ★ 被拒也不删按钮：只把状态显示出来，用户下次还能再试。
+         （删掉的话菜单项就永久消失，重开菜单也回不来） */
+      try {
+        const ok = await navigator.storage.persist();
+        updatePersistBtn(ok);
+        if (!ok && persistStateEl) persistStateEl.title = '浏览器未授予，可稍后重试';
+      } catch (err) {
+        console.warn('[persist] 申请失败', err);
+        updatePersistBtn(false);
+        if (persistStateEl) persistStateEl.title = '申请失败，可稍后重试';
+      }
+    }
+
+    if (persistBtn) {
+      persistBtn.addEventListener('click', e => {
+        e.stopPropagation();   /* 不要顺手把菜单关掉 */
+        requestPersist();
+      });
+    }
+    refreshPersist();
 
     /* =========================================================
        短按 / 长按两用键：电源键用 power-short/long，Home 键用 home/home-long

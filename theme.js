@@ -31,11 +31,7 @@ window.WujiTheme = (() => {
   let hostEl = null;
   let shadow = null;
   let currentId = null;
-  let currentMeta = null;
   let currentDef = null;
-  let ready = false;
-
-  const listeners = new Set();
 
   const state = {
     view: 'locked',
@@ -167,8 +163,6 @@ window.WujiTheme = (() => {
     unmount();
 
     currentId = id;
-    currentMeta = meta;
-    ready = false;
 
     let def;
     try {
@@ -185,7 +179,6 @@ window.WujiTheme = (() => {
     currentDef = def;
 
     applyVars(def.vars);
-    applyLockStyle(def.lockstyle || 'large');
     const host = ensureHost();
     if (!host || !shadow) return false;
 
@@ -232,36 +225,10 @@ window.WujiTheme = (() => {
       try { Store.set(STORE_KEY, id); } catch { }
     }
 
-    listeners.forEach(fn => {
-      try { fn(id, meta); } catch (e) { console.error(e); }
-    });
+    /* ★ 壁纸 DOM 已重建：通知外部重新取色（锁屏时钟的 auto 模式等） */
+    emitChange(id);
 
-    ready = true;
     return true;
-  }
-
-  function applyTone(tone) {
-    const os = document.getElementById('os');
-    if (!os) return;
-    os.dataset.themeTone = (tone === 'light') ? 'light' : 'dark';
-  }
-
-  function clearTone() {
-    const os = document.getElementById('os');
-    if (!os) return;
-    delete os.dataset.themeTone;
-  }
-
-  function applyLockStyle(style) {
-    const os = document.getElementById('os');
-    if (!os) return;
-    os.dataset.lockStyle = (style === 'small') ? 'small' : 'large';
-  }
-
-  function clearLockStyle() {
-    const os = document.getElementById('os');
-    if (!os) return;
-    delete os.dataset.lockStyle;
   }
 
   function unmount() {
@@ -274,12 +241,9 @@ window.WujiTheme = (() => {
 
     if (shadow) shadow.innerHTML = '';
     clearVars();
-    clearLockStyle();
 
     currentDef = null;
     currentId = null;
-    currentMeta = null;
-    ready = false;
   }
 
   function post(type, payload) {
@@ -287,7 +251,6 @@ window.WujiTheme = (() => {
     switch (type) {
       case 'view':            updateState({ view: payload.view }); break;
       case 'power':           updateState({ power: payload.state }); break;
-      case 'unlock-progress': updateState({ unlockProgress: payload.p }); break;
       case 'unlock-finish':   updateState({ unlockProgress: 1 }); break;
       case 'unlock-cancel':
       case 'lock-enter':      updateState({ unlockProgress: 0 }); break;
@@ -296,6 +259,14 @@ window.WujiTheme = (() => {
 
   function postProgress(p) {
     updateState({ unlockProgress: p });
+  }
+
+  /* ★ 主题变更通知：换主题后壁纸/取色都变了，外部模块（锁屏时钟等）
+     需要重新取色。之前没有这个机制，导致「换主题后颜色不更新」。 */
+  function emitChange(id) {
+    try {
+      window.dispatchEvent(new CustomEvent('wuji:theme-change', { detail: { id } }));
+    } catch (e) { console.warn('[theme] emitChange failed', e); }
   }
 
   function init() {
@@ -318,11 +289,5 @@ window.WujiTheme = (() => {
     post,
     postProgress,
     get current() { return currentId; },
-    get meta()    { return currentMeta; },
-    get isReady() { return ready; },
-    onChange(fn) {
-      listeners.add(fn);
-      return () => listeners.delete(fn);
-    },
   };
 })();

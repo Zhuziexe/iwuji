@@ -3,6 +3,20 @@
   color-scheme: only light;
 }
 
+/* ================= 锁屏时钟字体 =================
+   assets/fonts/wj-clock.woff2 —— Roboto Flex 子集（仅 0-9 与冒号，38KB）。
+   可变字体：运行时用 font-variation-settings 调
+     wght（粗细）、wdth=25（最窄）、YTFI（越高数字越高）。
+   ★ 不重新生成字体文件；广度靠 wdth、高度靠 YTFI + 字号补偿。 */
+@font-face {
+  font-family: "WJ Clock Flex";
+  src: url("../assets/fonts/wj-clock.woff2") format("woff2-variations"),
+       url("../assets/fonts/wj-clock.woff2") format("woff2");
+  font-weight: 100 1000;
+  font-style: normal;
+  font-display: block;
+}
+
 html {
   font-size: var(--wj-fs-lg);
 }
@@ -373,6 +387,37 @@ img {
   visibility: visible;
 }
 
+/* ★ 锁屏时压住下层：.view--app 是 z-index:10，比 .view--locked(5) 高。
+   注意：这里不能用 !important 屏蔽 visibility/opacity ——
+   解锁拖拽时脚本会给 appView/homeView 设内联 visibility:visible 做淡入，
+   !important 会把它压掉，导致上滑时看不到任何过渡（表现为"没反应"）。
+   只禁掉 pointer-events，防止下层抢走锁屏的手势即可。 */
+.os[data-view="locked"] .view--app,
+.os[data-view="locked"] .view--home {
+  pointer-events: none;
+}
+
+/* ★ 应用内息屏→亮屏无法上滑的真正根因：
+   .view--app 虽是 z-index:10 且 .view 基类 visibility:hidden，
+   但子元素 .wj-app-screen.is-active 显式写了 visibility:visible /
+   pointer-events:auto —— 子级的显式值会覆盖父级的 hidden/none，
+   于是应用画面照样显示在锁屏(5)之上，并抢走 pointerdown，
+   锁屏手势永远起不来（桌面路径 homeView 是 z-index:1，在锁屏之下，
+   所以桌面正常）。
+   对策：锁屏时把应用层连同其子屏幕整体压掉；pointer-events 全程禁用，
+   visibility 只在真正锁定（非解锁拖拽中）时隐藏，给淡入让路。 */
+.os[data-view="locked"] .view--app,
+.os[data-view="locked"] .view--app .app-screens,
+.os[data-view="locked"] .view--app .wj-app-screen {
+  pointer-events: none;
+}
+
+.os[data-view="locked"]:not([data-unlocking]) .view--app,
+.os[data-view="locked"]:not([data-unlocking]) .view--app .app-screens,
+.os[data-view="locked"]:not([data-unlocking]) .view--app .wj-app-screen {
+  visibility: hidden;
+}
+
 .os[data-view="home"] .view--home,
 .os[data-view="app"] .view--home {
   visibility: visible;
@@ -398,6 +443,9 @@ img {
   overflow: hidden;
 }
 
+/* 锁屏时钟由 lock-clock.js 渲染（.lkc-root / .lkc-h / .lkc-m / .lkc-d / .lkc-w）。
+   旧的塑料渐变 + 多层 drop-shadow 样式已移除。
+   .lock-content 只保留容器定位与显隐动画。 */
 .lock-content {
   width: 100%;
   display: flex;
@@ -412,113 +460,13 @@ img {
   pointer-events: none;
 }
 
-.lock-time {
+/* lock-clock.js 注入的容器：三种布局共用。
+   高度由 lock-clock.js 的 layout() 按实际字号测量后写入 px，
+   这里不写死（写死会让百分比坐标与实际字体尺寸脱节）。 */
+.lkc-root {
   width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-
-.lock-time__hour,
-.lock-time__min {
-  display: block;
-  margin: 0 auto;
-  text-align: center;
-  font-size: 134px;
-  font-weight: 700;
-  letter-spacing: 0;
-  line-height: 1;
-  font-family: 'Consolas', monospace;
-
-  color: var(--wj-lock-time-color, transparent);
-  background: var(--wj-lock-time-bg,
-      linear-gradient(180deg,
-        rgba(255, 255, 255, 0.7) 0%,
-        rgba(255, 255, 255, 0.6) 6%,
-        rgba(255, 255, 255, 0.58) 18%,
-        rgba(255, 255, 255, 0.55) 40%,
-        rgba(255, 255, 255, 0.4) 62%,
-        rgba(255, 255, 255, 0.55) 82%,
-        rgba(255, 255, 255, 0.6) 96%,
-        rgba(255, 255, 255, 0.7) 100%));
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: var(--wj-lock-time-fill, transparent);
-
-  filter: var(--wj-lock-time-filter,
-      drop-shadow(0 -1px 0.5px rgba(255, 255, 255, 1)) drop-shadow(0 1px 0.5px rgba(30, 50, 80, 0.55)) drop-shadow(0 3px 1px rgba(30, 50, 80, 0.35)) drop-shadow(0 8px 20px rgba(30, 50, 80, 0.35)) drop-shadow(0 20px 45px rgba(30, 50, 80, 0.22)));
-}
-
-.lock-time__min {
-  margin-top: 11px;
-  opacity: .98;
-}
-
-.lock-time__sep {
-  display: none;
-}
-
-.os[data-lock-style="small"] .lock-time {
-  flex-direction: row;
-  align-items: center;
-  justify-content: center;
-  gap: 0;
-}
-
-.os[data-lock-style="small"] .lock-time__hour,
-.os[data-lock-style="small"] .lock-time__min {
-  margin: 0;
-  /* ★ 去掉 auto，避免 flex row 里被推到两侧 */
-  text-align: center;
-}
-
-.os[data-lock-style="small"] .lock-time__sep {
-  /* 保持原有样式不变 */
-  display: block;
-  font-size: 134px;
-  font-weight: 700;
-  letter-spacing: 0;
-  line-height: 1;
-  font-family: 'Consolas', monospace;
-  margin: 0;
-
-  color: var(--wj-lock-time-color, transparent);
-  background: var(--wj-lock-time-bg,
-      linear-gradient(180deg,
-        rgba(255, 255, 255, 0.7) 0%,
-        rgba(255, 255, 255, 0.6) 6%,
-        rgba(255, 255, 255, 0.58) 18%,
-        rgba(255, 255, 255, 0.55) 40%,
-        rgba(255, 255, 255, 0.4) 62%,
-        rgba(255, 255, 255, 0.55) 82%,
-        rgba(255, 255, 255, 0.6) 96%,
-        rgba(255, 255, 255, 0.7) 100%));
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: var(--wj-lock-time-fill, transparent);
-
-  filter: var(--wj-lock-time-filter,
-      drop-shadow(0 -1px 0.5px rgba(255, 255, 255, 1)) drop-shadow(0 1px 0.5px rgba(30, 50, 80, 0.55)) drop-shadow(0 3px 1px rgba(30, 50, 80, 0.35)) drop-shadow(0 8px 20px rgba(30, 50, 80, 0.35)) drop-shadow(0 20px 45px rgba(30, 50, 80, 0.22)));
-}
-
-.os[data-lock-style="small"] .lock-time__min {
-  margin-top: 0;
-}
-
-.lock-date {
-  margin-top: 34px;
-  font-size: var(--wj-fs-md);
-  color: var(--wj-lock-date-color, #ffffff);
-  letter-spacing: .5px;
-  text-shadow: var(--wj-lock-date-shadow,
-      0 1px 3px rgba(40, 60, 90, 0.55),
-      0 6px 17px rgba(40, 60, 90, 0.4));
-}
-
-.os[data-lock-style="small"] .lock-date {
-  margin-top: 17px;
+  box-sizing: border-box;
+  font-family: var(--wj-font);
 }
 
 .password-panel {
@@ -529,6 +477,7 @@ img {
   align-items: stretch;
   padding: 8% 6% 5%;
   background: rgba(20, 30, 50, 0.5);
+  /* 只做 opacity 淡入、不参与 transform → 模糊只算一次，代价可接受 */
   backdrop-filter: blur(3px);
   -webkit-backdrop-filter: blur(3px);
   opacity: 0;
@@ -1058,16 +1007,10 @@ img {
   letter-spacing: 4px;
 }
 
-.panel-backdrop {
-  position: absolute;
-  inset: 0;
-  z-index: 599;
-  background: rgba(0, 0, 0, 0.32);
-  opacity: 0;
-  transition: opacity .35s cubic-bezier(.2, .7, .3, 1);
-  pointer-events: none;
-  will-change: opacity;
-}
+/* 控制中心/通知中心的压暗只由 .panel-pane 自己那层 rgba(18,22,34,.62) 承担。
+   原来还叠了一层静态 .panel-backdrop（只做 opacity 淡入、不跟随面板移动），
+   它没有任何子组件、pointer-events:none、也不负责点击关闭，纯属重复压暗，
+   且多一个合成层，已连同 DOM 与 panelsystem.js 里的引用一并移除。 */
 
 .panel-system {
   position: absolute;
@@ -1106,7 +1049,10 @@ img {
   box-sizing: border-box;
   touch-action: none;
 
-  background: rgba(0, 0, 0, 0.16);
+  /* ★ 压暗背景：面板本身一层深色半透明底，保证白字对比度。
+     不用 backdrop-filter —— 面板带 transform，拖动时每帧都要
+     重新采样背后画面重算，集显上会掉帧。纯色 alpha 混合零成本。 */
+  background: rgba(18, 22, 34, 0.62);
 }
 
 .panel-handle {
@@ -1672,6 +1618,7 @@ img {
   justify-content: center;
   gap: 31px;
   background: rgba(8, 12, 20, .45);
+  /* 只做 opacity 淡入、不参与 transform → 模糊只算一次，代价可接受 */
   backdrop-filter: blur(3px);
   -webkit-backdrop-filter: blur(3px);
   opacity: 0;

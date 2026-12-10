@@ -174,6 +174,30 @@ window.AppData = (() => {
         return out;
       },
 
+      /**
+       * 目录占用字节数。
+       * ★ 只读统计，不触发自动创建：目录不存在 → 0。
+       *   （统计不该有副作用，否则设置页一打开就给所有应用建空目录）
+       */
+      async size() {
+        const sum = list => list.reduce((s, v) => s + (v.kind === 'file' ? (v.size || 0) : 0), 0);
+        if (!supported) return sum(memList(path));
+        let dir;
+        try { dir = await getDir(path); }
+        catch { return 0; }
+        let bytes = 0;
+        const walk = async d => {
+          for await (const [, h] of d.entries()) {
+            if (h.kind === 'directory') await walk(h);
+            else {
+              try { const f = await h.getFile(); bytes += f.size || 0; } catch { }
+            }
+          }
+        };
+        try { await walk(dir); } catch { }
+        return bytes;
+      },
+
       async readPath(relPath) {
         const full = [...path, ...relPath];
         const name = full[full.length - 1];
@@ -498,6 +522,44 @@ window.AppData = (() => {
     }
   }
 
+  /**
+   * 单个应用的 AppData 占用字节数（只读，不创建目录）。
+   * 目录不存在 → 0。
+   */
+  async function appDataSize(bundle) {
+    if (!bundle) return 0;
+    const dir = makeDirApi(appPath(bundle), { readOnly: true });
+    try { return await dir.size(); }
+    catch (e) {
+      console.warn('[AppData] appDataSize 失败', bundle, e);
+      return 0;
+    }
+  }
+
+  /**
+   * 全部应用 AppData 的占用统计（只读）。
+   * @returns {Promise<{total:number, apps:Record<string, number>}>}
+   *   apps: { bundle: bytes }，只包含占用 > 0 或目录存在的应用
+   */
+  async function usageAll() {
+    const out = { total: 0, apps: {} };
+    if (!supported) return out;
+    let rootDir;
+    try { rootDir = await getDir([SYSTEM_ROOT, APPDATA_DIR]); }
+    catch { return out; }             /* AppData 还没建 → 全 0 */
+    try {
+      for await (const [name, h] of rootDir.entries()) {
+        if (h.kind !== 'directory') continue;
+        const bytes = await appDataSize(name);
+        out.apps[name] = bytes;
+        out.total += bytes;
+      }
+    } catch (e) {
+      console.warn('[AppData] usageAll 失败', e);
+    }
+    return out;
+  }
+
   const apis = new Map();
 
   function forBundle(bundle) {
@@ -524,6 +586,8 @@ window.AppData = (() => {
       ensure() { return ensureAppDirs(bundle); },
       /** 本应用数据目录现状：'ok' | 'partial' | 'missing' */
       state() { return appDirState(bundle); },
+      /** 本应用 AppData 占用字节数（只读） */
+      size() { return appDataSize(bundle); },
       /** 删除本应用全部数据目录 */
       remove() { return removeAppDir(bundle); },
     };
@@ -551,6 +615,10 @@ window.AppData = (() => {
     collectInstalledBundles,
     appDirState,
     hasAppDir,
+
+    /** 容量统计（只读，不会创建目录） */
+    appDataSize,
+    usageAll,
 
     SYSTEM_ROOT,
     APPDATA_DIR,

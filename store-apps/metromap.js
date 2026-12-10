@@ -1,10 +1,17 @@
 (() => {
   const BUNDLE = 'com.wujinb.metromap';
 
+  /* ★ 固定 commit hash（不用 @HEAD）：
+     jsDelivr 对 @HEAD / 分支名这类「可变」URL 只缓存约 12 小时，
+     而固定版本是 1 年 + immutable。图片不会变，锁死 hash 就能长期命中
+     CDN 边缘缓存 —— 少回源、少流量、打开更快。
+     图片更新后把 CDN_REV 换成新 commit 即可。 */
+  const CDN_REV = '95fb69bce4a89e3a56fe19a6302beb791e3709f5';
+
   const MAP_MIRRORS = [
-    file => `https://cdn.jsdelivr.net/gh/zhuziexe/iwuji@HEAD/assets/com.wujinb.metromap/${file}`,
-    file => `https://gcore.jsdelivr.net/gh/zhuziexe/iwuji@HEAD/assets/com.wujinb.metromap/${file}`,
-    file => `https://githubproxy.cc/https://raw.githubusercontent.com/zhuziexe/iwuji/HEAD/assets/com.wujinb.metromap/${file}`,
+    file => `https://cdn.jsdelivr.net/gh/zhuziexe/iwuji@${CDN_REV}/assets/com.wujinb.metromap/${file}`,
+    file => `https://gcore.jsdelivr.net/gh/zhuziexe/iwuji@${CDN_REV}/assets/com.wujinb.metromap/${file}`,
+    file => `https://githubproxy.cc/https://raw.githubusercontent.com/zhuziexe/iwuji/${CDN_REV}/assets/com.wujinb.metromap/${file}`,
   ];
 
   const CITIES = [

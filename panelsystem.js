@@ -1,7 +1,7 @@
 /* =========================================================
    panelsystem.js —— 通知中心 / 控制中心 统一容器
 
-   一个 backdrop + 一条横向 track + 两个 pane：
+   一条横向 track + 两个 pane（压暗由 pane 自身背景承担）：
      track translateX(0%)   → 通知中心
      track translateX(-50%) → 控制中心
    整个容器：
@@ -23,7 +23,6 @@ window.PanelSystem = (() => {
 
   let root = null;
   let track = null;
-  let backdrop = null;
   let osEl = null;
 
   let v = -100;        // -100 = 收起，0 = 展开
@@ -40,18 +39,13 @@ window.PanelSystem = (() => {
     if (animate) {
       root.style.transition = `transform ${DUR}ms ${EASE}`;
       track.style.transition = `transform ${DUR}ms ${EASE}`;
-      backdrop.style.transition = `opacity ${DUR}ms ${EASE}`;
     } else {
       root.style.transition = 'none';
       track.style.transition = 'none';
-      backdrop.style.transition = 'none';
     }
 
     root.style.transform = `translateY(${v}%)`;
     track.style.transform = `translateX(${h}%)`;
-
-    const progress = Math.max(0, Math.min(1, (v + 100) / 100));
-    backdrop.style.opacity = String(progress);
 
     root.classList.toggle('is-active', v > -100);
 
@@ -347,10 +341,9 @@ window.PanelSystem = (() => {
 
     root = document.getElementById('panelSystem');
     track = document.getElementById('panelTrack');
-    backdrop = document.getElementById('panelBackdrop');
     osEl = document.getElementById('os');
 
-    if (!root || !track || !backdrop || !osEl) {
+    if (!root || !track || !osEl) {
       console.warn('[PanelSystem] 缺少 DOM 节点，初始化失败');
       return;
     }

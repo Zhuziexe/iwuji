@@ -3,15 +3,12 @@
    边缘侧滑吸附手柄 + 多任务界面样式
    ========================================================= */
 
-/* ---------------- 边缘吸附手柄 ----------------
-   形状是一整条平滑曲线（像机子边框被向外拉弯）：
-   上下两端贴边、中段外凸，无折角、无胶囊突块。 */
 .wj-edge-handle {
   position: absolute;
   top: 50%;
   left: 0;
-  width: 36px;
-  height: 120px;
+  width: 45px;                /* 改：36 → 45 */
+  height: 150px;              /* 改：120 → 150 */
   color: #f4f5f7;
   z-index: 560;               /* 低于面板(599/600)，高于普通 view */
   pointer-events: none;
@@ -47,21 +44,21 @@
 }
 
 /* 图标落在曲线凸出区内、左右镜像对称：
-   左曲线中段填充区 x∈[0,~23] → 图标中心 x=11；
-   右曲线中段填充区 x∈[~13,36] → 图标中心 x=25（即距右 11），完全镜像。 */
+   左曲线中段填充区 x∈[0,~29] → 图标中心 x=13.75；
+   右曲线中段填充区 x∈[~16,45] → 图标中心 x=31.25（即距右 13.75），完全镜像。 */
 .wj-edge-handle__icon {
   position: absolute;
   top: 50%;
-  left: 11px;
+  left: 13.75px;              /* 改：11 → 13.75 */
   transform: translate(-50%, -50%);
-  width: 14px;
-  height: 14px;
+  width: 17.5px;              /* 改：14 → 17.5 */
+  height: 17.5px;             /* 改：14 → 17.5 */
   display: flex;
   align-items: center;
   justify-content: center;
 }
 .wj-edge-handle[data-side="right"] .wj-edge-handle__icon {
-  left: 25px;
+  left: 31.25px;              /* 改：25 → 31.25 */
   right: auto;
 }
 .wj-edge-handle__icon svg {
@@ -69,16 +66,20 @@
   height: 100%;
   display: block;
 }
+.wj-edge-handle__icon svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
 
-/* ---------------- 多任务层 ---------------- */
 .wj-multitask {
   position: absolute;
   inset: 0;
-  z-index: 40;                /* 高于 app(10)/home(1)，低于 panel(599)/screen-off(1000) */
+  z-index: 40;
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  background: transparent;    /* 露出壁纸 */
+  background: transparent;
   overflow: hidden;
   touch-action: none;
 }

@@ -322,12 +322,62 @@
     };
   }
 
+  /* 锁屏时钟预览：★ 完全复刻真实锁屏（锁屏模式，不是开机模式）
+     - 壁纸：实时克隆主题 shadow DOM
+     - 布局：与真实锁屏一致的 `padding-top:16%` 顶部对齐（不是垂直居中）
+     - 尺寸：device 元素 = 真实设备像素，内部 layout() 按真实宽度算 px，
+       外层再 scale(contain) 缩进预览框 → 预览与实际逐像素一致 */
+  function renderClockPreview(host) {
+    if (!host || !window.WujiLockClock) return;
+    const wallHTML = WujiLockClock.wallpaperPreviewHTML?.() || '';
+    host.innerHTML = `
+      <div class="lkc-preview-device">
+        <div class="lkc-preview-wall">${wallHTML}</div>
+        <div class="lkc-preview-clock">
+          <div class="lkc-lock-content">${WujiLockClock.previewHTML(WujiLockClock.get())}</div>
+        </div>
+      </div>
+    `;
+
+    const realOs = document.getElementById('os');
+    const dw = realOs?.clientWidth || window.innerWidth;
+    const dh = realOs?.clientHeight || window.innerHeight;
+    const device = host.querySelector('.lkc-preview-device');
+    if (device) {
+      device.style.width = dw + 'px';
+      device.style.height = dh + 'px';
+      const ratio = Math.min(host.clientWidth / dw, host.clientHeight / dh) || 0.3;
+      device.style.transform = `translate(-50%,-50%) scale(${ratio})`;
+    }
+
+    /* 在真实设备尺寸下执行与锁屏相同的布局计算 */
+    const root = host.querySelector('.lkc-root');
+    if (root) {
+      WujiLockClock.layout(root, WujiLockClock.get());
+    }
+
+    /* auto 模式：异步取壁纸色后覆盖（只改 color，无阴影无边框） */
+    const cfg = WujiLockClock.get();
+    if (cfg.color === 'auto') {
+      WujiLockClock.resolveColor(cfg).then(c => {
+        const r2 = host.querySelector('.lkc-root');
+        if (!r2) return;
+        r2.style.color = c.color;
+        r2.style.textShadow = c.textShadow;
+        r2.querySelectorAll('*').forEach(el => {
+          el.style.color = c.color;
+          el.style.textShadow = c.textShadow;
+        });
+      }).catch(() => { });
+    }
+  }
+
   WujiApps.register({
     bundlename: 'com.wujios.settings',
     name: '设置',
     icon: './assets/settings.svg',
     initialRoute: 'home',
-    version: '1.1.7',
+    version: '1.2.2',
 
     foreground() {
       try { foregroundRefresh?.(); } catch (e) { console.error('[settings foreground]', e); }
@@ -652,6 +702,50 @@
         border-top: 1px solid rgba(0, 0, 0, .07);
       }
 
+      /* ===== 持久化存储卡片：整张可点，不只是标题行 ===== */
+      .storage-persist {
+        padding: 16px 25px 18px;
+        border-radius: 14px;
+        background: var(--wj-bg-alt);
+        transition: background .14s ease, transform .08s ease;
+        -webkit-tap-highlight-color: transparent;
+        cursor: pointer;
+      }
+      .storage-persist.is-tap:active {
+        background: rgba(0, 0, 0, .06);
+        transform: scale(.992);
+      }
+      .storage-persist__main {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 17px;
+      }
+      .storage-persist__title {
+        font-size: var(--wj-fs-md);
+        color: var(--wj-text);
+      }
+      .storage-persist__state {
+        font-size: var(--wj-fs-sm);
+        color: var(--wj-text-dim);
+        flex: 0 0 auto;
+      }
+      .storage-persist__state.is-on {
+        color: var(--wj-primary, #3a6ff0);
+      }
+      .storage-persist__hint {
+        margin-top: 8px;
+        font-size: var(--wj-fs-xs);
+        color: var(--wj-text-dim);
+        line-height: 1.45;
+      }
+      .storage-persist.is-done {
+        opacity: .6;
+        cursor: default;
+      }
+      /* iframe 内不显示（持久化只能在外层申请，见下方说明） */
+      .storage-persist-section[hidden] { display: none; }
+
       .app-item {
         gap: 17px;
       }
@@ -773,6 +867,82 @@
         overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
       }
       .theme-end { text-align: center; font-size: var(--wj-fs-xs); color: var(--wj-text-dim); padding: 8px 0 3px; }
+
+      /* ===== 锁屏时钟 ===== */
+      /* 编辑页：父容器固定不滚；上方预览固定、下方独立滚动并 clip 多余。
+         ★ 紧凑：预览更矮、不留卡片灰底与阴影，直接铺在页面上。 */
+      .lkc-edit-root {
+        position:absolute; inset:0; display:flex; flex-direction:column;
+        overflow:hidden; background:var(--wj-bg);
+      }
+      .lkc-edit-preview-wrap {
+        flex:0 0 auto; padding:calc(4px + var(--statusbar-h)) 22px 6px;
+      }
+      .lkc-edit-preview-wrap .lkc-preview-wrap { max-height:30vh; }
+      .lkc-edit-scroll {
+        flex:1 1 auto; min-height:0; overflow-y:auto;
+        -webkit-overflow-scrolling:touch; overscroll-behavior:contain;
+        touch-action:pan-y; padding:0 22px 24px;
+        /* ★ 两张卡片之间要有间距：settings-section 自身没有 margin，
+           这里用 flex 列 + gap 统一控制，别再靠各卡片自带 padding 凑。 */
+        display:flex; flex-direction:column; gap:14px;
+      }
+      .lkc-edit-scroll .settings-section { margin:0; }
+      .lkc-preview-wrap {
+        position: relative; width: 100%; aspect-ratio: 3 / 4;
+        border-radius: 20px; overflow: hidden;
+        background: transparent; box-shadow: none;
+      }
+      /* 设备等比画布：把整台设备的壁纸 contain 进来（不裁切），
+         时钟层与壁纸同尺寸叠加。用 transform:scale 由 JS 按 contain 比例缩放。 */
+      .lkc-preview-device {
+        position:absolute; left:50%; top:50%;
+        width:100%; height:100%;
+        transform:translate(-50%,-50%);
+        transform-origin:center center;
+      }
+      .lkc-preview-wall { position:absolute; inset:0; overflow:hidden; background:transparent; }
+      .lkc-preview-wall > div { position:absolute; inset:0; }
+      /* ★ 锁屏模式：与真实 .view--locked 一致 —— 顶部 16% 对齐、水平居中 */
+      .lkc-preview-clock {
+        position:absolute; inset:0;
+        display:flex; flex-direction:column; align-items:center;
+        padding-top:16%; overflow:hidden;
+      }
+      .lkc-preview-clock .lkc-lock-content { width:100%; display:flex;
+        flex-direction:column; align-items:center; }
+      .lkc-preview-clock .lkc-root { width:100%; }
+      .lkc-btn {
+        width:100%; min-height:64px; border:0; border-radius:16px;
+        background:var(--wj-primary); color:#fff; font:inherit;
+        font-size:var(--wj-fs-lg); font-weight:700; cursor:pointer;
+      }
+      .lkc-btn:active { filter:brightness(.92); }
+      .lkc-field { margin-bottom:22px; }
+      .lkc-field:last-child { margin-bottom:0; }
+      .lkc-label {
+        font-size:var(--wj-fs-md); font-weight:600; color:var(--wj-text);
+        margin-bottom:11px;
+      }
+      .lkc-seg {
+        display:flex; gap:8px; background:var(--wj-bg-alt);
+        padding:5px; border-radius:14px;
+      }
+      /* ★ 未选中也保留边框，用户才知道可点 */
+      .lkc-seg button {
+        flex:1; min-height:48px; border:1.5px solid rgba(0,0,0,.16);
+        border-radius:10px; background:transparent; color:var(--wj-text-muted);
+        font:inherit; font-size:var(--wj-fs-sm); cursor:pointer;
+      }
+      .lkc-seg button.on {
+        background:var(--wj-primary); color:#fff; font-weight:700;
+        border-color:var(--wj-primary);
+      }
+      .lkc-range { width:100%; accent-color:var(--wj-primary); }
+      .lkc-hint {
+        margin-top:8px; font-size:var(--wj-fs-xs); color:var(--wj-text-dim);
+        min-height:20px;
+      }
 
       .theme-goto-market {
         margin-top: 11px;
@@ -1384,8 +1554,8 @@
                   <span class="settings-row__value">4GB</span>
                 </div>
                 <div class="settings-row">
-                  <span>机身内存(ROM)</span>
-                  <span class="settings-row__value">64GB</span>
+                  <span>存储空间(ROM)</span>
+                  <span class="settings-row__value" id="aboutRom">读取中...</span>
                 </div>
               </div>
             </div>
@@ -1395,6 +1565,27 @@
         mount(root) {
           const btn = root.querySelector('#checkUpdateBtn');
           const versionEl = root.querySelector('#aboutVersionRow');
+          const romEl = root.querySelector('#aboutRom');
+
+          /* ★ 真实的存储配额：浏览器为本源分配的 quota，而不是编的 64GB */
+          if (romEl) {
+            (async () => {
+              try {
+                if (!navigator.storage || !navigator.storage.estimate) {
+                  romEl.textContent = '未知';
+                  return;
+                }
+                const est = await navigator.storage.estimate();
+                const q = Number(est.quota) || 0;
+                if (!q) { romEl.textContent = '未知'; return; }
+                if (!root.isConnected) return;
+                romEl.textContent = formatBytes(q);
+              } catch (e) {
+                console.warn('[settings] ROM 读取失败', e);
+                if (root.isConnected) romEl.textContent = '未知';
+              }
+            })();
+          }
 
           let t1 = null, t2 = null;
           let destroyed = false;
@@ -1596,6 +1787,18 @@
                   <span class="settings-row__value">2.8 GB</span>
                 </div>
               </div>
+
+              <div class="settings-section" id="storagePersistSection" hidden>
+                <div class="storage-persist is-tap" id="storagePersistRow" role="button" tabindex="0">
+                  <div class="storage-persist__main">
+                    <span class="storage-persist__title">持久化存储</span>
+                    <span class="storage-persist__state" id="storagePersistState">检测中...</span>
+                  </div>
+                  <div class="storage-persist__hint" id="storagePersistHint">
+                    申请后浏览器不会自动清理本站数据，适合长期保存照片和文档
+                  </div>
+                </div>
+              </div>
             </div>
           `;
         },
@@ -1608,8 +1811,14 @@
           const dataEl = root.querySelector('#storageAppData');
           const userEl = root.querySelector('#storageUser');
           const sysEl = root.querySelector('#storageSystem');
+          const persistSection = root.querySelector('#storagePersistSection');
+          const persistRow = root.querySelector('#storagePersistRow');
+          const persistState = root.querySelector('#storagePersistState');
+          const persistHint = root.querySelector('#storagePersistHint');
 
-          const TOTAL_BYTES = 64 * 1024 * 1024 * 1024;
+          /* WujiOS 自身占用：虚构的 2.8GB 系统镜像，计入「已使用」充数。
+             真实用量（OPFS/IDB/localStorage）在浏览器里往往只有几十 MB，
+             单看那些数字这个存储条几乎是空的，加上系统占用才像个手机。 */
           const SYSTEM_BYTES = 2.8 * 1024 * 1024 * 1024;
 
           /* 系统数据 = localStorage 所有 key+value 的 UTF-8 字节 */
@@ -1644,8 +1853,31 @@
             return bytes;
           }
 
+          /* ★ 真实配额：navigator.storage.estimate() 给出浏览器为本源分配的
+             配额（quota）与已用（usage）。这是唯一真实可信的数字，
+             取代了以前硬编码的 64GB「机身内存」。
+
+             注意 usage 已经包含 OPFS + IndexedDB + CacheStorage + localStorage，
+             所以三条明细加起来会略小于 usage —— 这是正常的：
+             明细是我们能枚举的部分，usage 还含浏览器自己的账。 */
+          async function readQuota() {
+            if (!navigator.storage || !navigator.storage.estimate) return null;
+            try {
+              const est = await navigator.storage.estimate();
+              const quota = Number(est.quota) || 0;
+              const usage = Number(est.usage) || 0;
+              /* details 是较新的字段，不一定有；有就拿来精确区分 OPFS/IDB */
+              const details = est.usageDetails || null;
+              return { quota, usage, details };
+            } catch (e) {
+              console.warn('[storage] estimate failed', e);
+              return null;
+            }
+          }
+
           async function update() {
-            /* 1. 应用和数据 = 应用代码(wujios-appcode) + AppStorage IndexedDB */
+            /* 1. 应用和数据 = 应用代码(wujios-appcode) + AppStorage IndexedDB
+                            + 各应用 AppData（/system/AppData/<包名>） */
             let dataBytes = 0;
             try {
               const usage = await AppStorage.usageAll();
@@ -1667,27 +1899,153 @@
               console.warn('[storage] appcode list failed', e);
             }
 
+            /* ★ AppData 占用：应用私有数据目录（assets/files/cache）。
+               只读统计，不会因为打开设置页就给应用建目录。 */
+            try {
+              const ad = await window.AppData?.usageAll?.();
+              if (ad && typeof ad.total === 'number') dataBytes += ad.total;
+            } catch (e) {
+              console.warn('[storage] AppData.usageAll failed', e);
+            }
+
             /* 2. 用户数据（OPFS） */
             const userBytes = await measureUserData();
 
             /* 3. 系统数据（localStorage） */
             const systemBytes = measureLocalStorage();
 
+            /* 4. 真实配额（浏览器给的，不是编的 64GB） */
+            const est = await readQuota();
+
             if (!root.isConnected) return;
 
-            const used = SYSTEM_BYTES + dataBytes + userBytes + systemBytes;
-            const free = Math.max(0, TOTAL_BYTES - used);
-            const pct = Math.min(100, (used / TOTAL_BYTES) * 100);
+            /* ---- 顶部总览：有真实配额就用配额，否则退回明细合计 ---- */
+            /* 已用 = 真实用量 + WujiOS 系统占用（2.8GB，充数用） */
+            const detailSum = dataBytes + userBytes + systemBytes;
+            const usedEnumerated = SYSTEM_BYTES + detailSum;
+            let total, used, free;
+            if (est && est.quota > 0) {
+              total = est.quota;
+              /* usage 是浏览器统计的全量占用（含我们枚举不到的），取更大的那个 */
+              used = Math.max(SYSTEM_BYTES + (est.usage || 0), usedEnumerated);
+              free = Math.max(0, total - used);
+            } else {
+              /* 拿不到配额（部分浏览器/隐私模式）：只显示已用，不编总量 */
+              total = 0;
+              used = usedEnumerated;
+              free = 0;
+            }
 
-            percentEl.textContent = pct.toFixed(1) + '%';
-            fillEl.style.width = pct + '%';
+            const pct = total > 0 ? Math.min(100, (used / total) * 100) : 0;
+
+            percentEl.textContent = total > 0 ? pct.toFixed(1) + '%' : '--%';
+            fillEl.style.width = (total > 0 ? pct : 0) + '%';
             usedEl.textContent = '已使用 ' + formatBytes(used);
-            freeEl.textContent = '可用 ' + formatBytes(free);
+            freeEl.textContent = total > 0 ? '可用 ' + formatBytes(free) : '可用 --';
 
             dataEl.textContent = formatBytes(dataBytes);
             userEl.textContent = formatBytes(userBytes);
             sysEl.textContent = formatBytes(systemBytes);
           }
+
+          /* ================= 持久化存储 =================
+             浏览器默认把 OPFS/IndexedDB 当「可随时清理的缓存」，
+             空间紧张时会直接删掉用户照片。requestPersistentStorage 申请
+             持久化后就不会被自动清理。
+             ★ 只在「不在 iframe 里」时显示：持久化配额按「源」算，
+               外层外壳（index.html / iwuji_neo.html）申请才真正生效；
+               iframe 内申请浏览器基本一律拒绝，所以内层不显示。
+               交互：整张卡片可点；已开启后变灰；不批准就整块隐藏。 */
+          const inIframe = (() => {
+            try { return window.self !== window.top; } catch { return true; }
+          })();
+
+          if (persistSection) persistSection.hidden = inIframe;
+
+          let persistBusy = false;
+          let persistOn = false;
+
+          function setPersistUI(on, text) {
+            persistOn = on;
+            if (persistState) {
+              persistState.textContent = text;
+              persistState.classList.toggle('is-on', on);
+            }
+            if (persistRow) {
+              persistRow.classList.toggle('is-done', on);
+              persistRow.classList.toggle('is-tap', !on);
+            }
+          }
+
+          async function refreshPersistState() {
+            if (!persistSection || inIframe) return;
+            if (!navigator.storage || !navigator.storage.persisted) {
+              setPersistUI(false, '不支持');
+              if (persistHint) persistHint.textContent = '当前浏览器不支持持久化存储';
+              if (persistRow) persistRow.classList.remove('is-tap');
+              return;
+            }
+            try {
+              const ok = await navigator.storage.persisted();
+              if (!root.isConnected) return;
+              if (ok) {
+                setPersistUI(true, '已开启');
+                if (persistHint) persistHint.textContent = '已开启：浏览器不会自动清理本站数据';
+              } else {
+                setPersistUI(false, '未开启');
+                if (persistHint) persistHint.textContent = '点击申请，浏览器就不会自动清理本站数据';
+              }
+            } catch (e) {
+              console.warn('[storage] persisted failed', e);
+              setPersistUI(false, '检测失败');
+            }
+          }
+
+          async function requestPersist() {
+            if (inIframe || persistBusy || persistOn) return;
+            if (!navigator.storage || !navigator.storage.persist) {
+              try { WujiToast?.show?.('当前浏览器不支持持久化存储'); } catch { }
+              return;
+            }
+
+            persistBusy = true;
+            if (persistState) persistState.textContent = '申请中...';
+            try {
+              /* 可能弹系统框（Firefox），也可能立即返回（Chrome 自行判定） */
+              const ok = await navigator.storage.persist();
+              if (!root.isConnected) return;
+              if (ok) {
+                setPersistUI(true, '已开启');
+                if (persistHint) persistHint.textContent = '已开启：浏览器不会自动清理本站数据';
+                try { WujiToast?.show?.('已开启持久化存储'); } catch { }
+              } else {
+                /* ★ 被拒也不隐藏卡片：保留入口，用户稍后还能再试。
+                   （隐藏的话这块就永久消失了，重进设置页也回不来） */
+                setPersistUI(false, '未开启');
+                if (persistHint) persistHint.textContent = '浏览器未授予，可以稍后再试';
+                try { WujiToast?.show?.('浏览器未授予，可稍后重试'); } catch { }
+              }
+            } catch (e) {
+              console.warn('[storage] persist failed', e);
+              setPersistUI(false, '未开启');
+              if (persistHint) persistHint.textContent = '申请失败，可以稍后再试';
+              try { WujiToast?.show?.('申请失败，可稍后重试'); } catch { }
+            } finally {
+              persistBusy = false;
+            }
+          }
+
+          /* 整张卡片可点（鼠标 + 键盘） */
+          if (persistRow && !inIframe) {
+            persistRow.addEventListener('click', requestPersist);
+            persistRow.addEventListener('keydown', e => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                requestPersist();
+              }
+            });
+          }
+          refreshPersistState();
 
           update();
         },
@@ -1860,12 +2218,20 @@
           /* ---------- 存储统计 ---------- */
           if (bundle) {
             (async () => {
-              /* 1. 数据大小（AppStorage） */
+              /* 1. 数据大小（AppStorage + AppData） */
               let dataBytes = 0;
               try {
                 dataBytes = await AppStorage.for(bundle).size();
               } catch (e) {
                 console.warn('[settings] 读取数据大小失败', bundle, e);
+              }
+
+              /* ★ AppData（/system/AppData/<包名>）也算「数据」 */
+              try {
+                const adBytes = await window.AppData?.appDataSize?.(bundle);
+                if (typeof adBytes === 'number') dataBytes += adBytes;
+              } catch (e) {
+                console.warn('[settings] 读取 AppData 大小失败', bundle, e);
               }
 
               /* 2. 代码大小（只在市场/侧载应用时算） */
@@ -2257,6 +2623,9 @@
                 <div class="settings-item" data-act="themes">
                   <span>主题</span>
                 </div>
+                <div class="settings-item" data-act="lockclock">
+                  <span>锁屏时钟</span>
+                </div>
               </div>
             </div>
           `;
@@ -2265,6 +2634,181 @@
         mount(root, ctx) {
           root.querySelector('[data-act="themes"]')
             ?.addEventListener('click', () => ctx.push('themes'));
+          root.querySelector('[data-act="lockclock"]')
+            ?.addEventListener('click', () => ctx.push('lockclock'));
+        },
+      },
+
+      /* ---------- 锁屏时钟（入口页：标题 + 预览 + 更改按钮） ---------- */
+      lockclock: {
+        name: 'lockclock',
+
+        render() {
+          return `
+            <div class="settings-page">
+              <div class="wj-title">锁屏时钟</div>
+
+              <div class="lkc-preview-wrap" id="lkcPreviewEntry"></div>
+
+              <button class="lkc-btn" id="lkcChangeBtn" type="button">更改</button>
+            </div>
+          `;
+        },
+
+        mount(root, ctx) {
+          const host = root.querySelector('#lkcPreviewEntry');
+          renderClockPreview(host);
+
+          root.querySelector('#lkcChangeBtn')
+            ?.addEventListener('click', () => ctx.push('lockclock-edit'));
+
+          /* ★ 从编辑页返回时刷新预览（pop 不会重新 mount 本页） */
+          const offNav = ctx.nav.onChange(() => {
+            if (ctx.nav.current?.route?.name === 'lockclock') {
+              renderClockPreview(host);
+            }
+          });
+
+          /* ★ 换主题时壁纸变了，预览必须重新取色 */
+          const onTheme = () => {
+            if (ctx.nav.current?.route?.name === 'lockclock') {
+              renderClockPreview(host);
+            }
+          };
+          window.addEventListener('wuji:theme-change', onTheme);
+
+          return () => { offNav(); window.removeEventListener('wuji:theme-change', onTheme); };
+        },
+      },
+
+      /* ---------- 锁屏时钟（编辑页：无标题，固定预览 + 滚动调节） ---------- */
+      'lockclock-edit': {
+        name: 'lockclock-edit',
+
+        render() {
+          return `
+            <div class="lkc-edit-root">
+              <div class="lkc-edit-preview-wrap">
+                <div class="lkc-preview-wrap" id="lkcPreviewEdit"></div>
+              </div>
+
+              <!-- 下方独立滚动容器：父容器固定，只这里滚，clip 掉多余内容 -->
+              <div class="lkc-edit-scroll">
+              <div class="settings-section" style="margin-top:14px;">
+                <div class="lkc-field" style="padding:16px 20px 0;">
+                  <div class="lkc-label">布局</div>
+                  <div class="lkc-seg" id="lkcLayoutSeg">
+                    <button data-v="stack" type="button">上下</button>
+                    <button data-v="normal" type="button">正常</button>
+                    <button data-v="offset" type="button">错开</button>
+                  </div>
+                </div>
+
+                <div class="lkc-field" style="padding:16px 20px;">
+                  <div class="lkc-label">字体粗细</div>
+                  <div class="lkc-seg" id="lkcWeightSeg">
+                    <button data-v="400" type="button">常规</button>
+                    <button data-v="600" type="button">中等</button>
+                    <button data-v="700" type="button">加粗</button>
+                  </div>
+                </div>
+
+                <div class="lkc-field" style="padding:0 20px 16px;">
+                  <div class="lkc-label">颜色</div>
+                  <div class="lkc-seg" id="lkcColorSeg">
+                    <button data-v="auto" type="button">自动</button>
+                    <button data-v="white" type="button">白色</button>
+                    <button data-v="glass" type="button">玻璃</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="settings-section" id="lkcSizeSection">
+                <div class="lkc-field" style="padding:16px 20px 20px;">
+                  <div class="lkc-label" id="lkcSizeLabel">字宽</div>
+                  <input class="lkc-range" type="range" id="lkcSizeRange" min="100" max="160" value="100">
+                  <div class="lkc-hint" id="lkcSizeHint"></div>
+                </div>
+              </div>
+              </div><!-- /lkc-edit-scroll -->
+            </div>
+          `;
+        },
+
+        mount(root, ctx) {
+          const cfg = WujiLockClock.get();
+          const preview = root.querySelector('#lkcPreviewEdit');
+          const seg = (id, key, cast) => {
+            root.querySelectorAll(`#${id} button`).forEach(b => {
+              b.addEventListener('click', () => {
+                const v = cast ? cast(b.dataset.v) : b.dataset.v;
+                const next = WujiLockClock.set({ [key]: v });
+                syncUI(next);
+                renderClockPreview(preview);
+              });
+            });
+          };
+          seg('lkcLayoutSeg', 'layout');
+          seg('lkcWeightSeg', 'weight', Number);
+          seg('lkcColorSeg', 'color');
+
+          root.querySelector('#lkcSizeRange').addEventListener('input', e => {
+            /* 实时读当前布局：换布局后滑块的语义（字宽/字高）会跟着变 */
+            const key = WujiLockClock.get().layout === 'stack' ? 'width' : 'height';
+            WujiLockClock.set({ [key]: Number(e.target.value) / 100 });
+            syncUI(WujiLockClock.get());
+            renderClockPreview(preview);
+          });
+
+          function syncUI(c) {
+            root.querySelectorAll('#lkcLayoutSeg button').forEach(b =>
+              b.classList.toggle('on', b.dataset.v === c.layout));
+            root.querySelectorAll('#lkcWeightSeg button').forEach(b =>
+              b.classList.toggle('on', Number(b.dataset.v) === c.weight));
+            root.querySelectorAll('#lkcColorSeg button').forEach(b =>
+              b.classList.toggle('on', b.dataset.v === c.color));
+
+            const isStack = c.layout === 'stack';
+            root.querySelector('#lkcSizeLabel').textContent = isStack ? '字宽' : '字高';
+            const range = root.querySelector('#lkcSizeRange');
+            const hint = root.querySelector('#lkcSizeHint');
+            if (isStack) {
+              range.min = 100; range.max = 160;
+              range.value = Math.round(c.width * 100);
+              if (hint) hint.textContent = '默认 100%，可往更宽拉';
+            } else {
+              /* ★ 字高上限提到 220%：超过字体 YTFI 极限(≈160%)后，
+                 自动改为「字号放大 + 横向压缩」补偿，仍可继续拉高。 */
+              range.min = 100; range.max = 220;
+              range.value = Math.round(c.height * 100);
+              if (hint) {
+                hint.textContent = c.height > 1.6
+                  ? '已超字体高度极限，自动放大字号补偿'
+                  : '默认 100%，可往更高拉';
+              }
+            }
+          }
+          syncUI(cfg);
+          renderClockPreview(preview);
+
+          /* ★ 返回本页时重新渲染预览：pop() 只是移除上层 DOM，
+             本页不会重新 mount，预览会停留在旧配置。 */
+          const offNav = ctx.nav.onChange(() => {
+            if (ctx.nav.current?.route?.name === 'lockclock-edit') {
+              syncUI(WujiLockClock.get());
+              renderClockPreview(preview);
+            }
+          });
+
+          /* ★ 换主题后壁纸变了，auto 取色要重算 → 预览重绘 */
+          const onTheme = () => {
+            if (ctx.nav.current?.route?.name === 'lockclock-edit') {
+              renderClockPreview(preview);
+            }
+          };
+          window.addEventListener('wuji:theme-change', onTheme);
+
+          return () => { offNav(); window.removeEventListener('wuji:theme-change', onTheme); };
         },
       },
 
