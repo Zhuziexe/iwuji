@@ -1,5 +1,5 @@
 {
-  "version": 33,
+  "version": 34,
   "updatedAt": "2026-12-14",
   "apps": [
     {
@@ -262,7 +262,7 @@
       "bundle": "com.wujinb.mc",
       "name": "吴际MC",
       "icon": "./assets/mc.svg",
-      "version": "1.4.10",
+      "version": "1.4.11",
       "author": "Wuji",
       "description": "吴际MC官方正版",
       "longdescription": "在iWuji里面玩游戏?你的CPU要炸了!",
