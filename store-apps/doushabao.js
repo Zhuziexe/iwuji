@@ -3,448 +3,6 @@
   const KB_URL = '../assets/com.wujinb.doushabao/data.txt';
 
   /* ================================================================
-     TTS 配置
-     ================================================================ */
-  const TTS_API = 'https://xiaoapi.cn/v1/zs_tts.php';
-  const TTS_TYPE = 'baidu';
-  const TTS_VOICE_ID = 4129;
-
-  const TTS_MAX_SEGMENT = 100;
-  const TTS_MIN_SEGMENT = 6;
-  const TTS_MAX_RETRIES = 2;
-  const TTS_CONCURRENCY = 3;
-  const TTS_RETRY_BASE_MS = 300;
-
-  /* ================================================================
-     TTS 全局状态（全局单例，同一时间只播一条）
-     ================================================================ */
-  let ttsAudio = null;
-  let ttsSpeaking = false;
-  let ttsLoading = false;
-  let ttsAbort = null;
-  let activeTtsBtn = null;
-
-  function stopTts() {
-    ttsSpeaking = false;
-    ttsLoading = false;
-    if (ttsAbort) {
-      try { ttsAbort.abort(); } catch { }
-      ttsAbort = null;
-    }
-    if (ttsAudio) {
-      try {
-        ttsAudio.pause();
-        ttsAudio.removeAttribute('src');
-        ttsAudio.load();
-      } catch { }
-      ttsAudio = null;
-    }
-  }
-
-  /* ================================================================
-     TTS 清洗：去代码块、HTML、图片、Markdown 符号、emoji、零宽字符
-     ================================================================ */
-  function cleanTextForTts(text) {
-    if (!text) return '';
-    return String(text)
-      .replace(/```[\s\S]*?```/g, '')
-      .replace(/`([^`]+)`/g, '$1')
-      .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
-      .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-      .replace(/<[^>]+>/g, '')
-      .replace(/^#{1,6}\s+/gm, '')
-      .replace(/^[>\-+*]\s+/gm, '')
-      .replace(/[*_~]{1,3}/g, '')
-      .replace(/[\u{1F300}-\u{1FAFF}]/gu, '')
-      .replace(/[\u{2600}-\u{27BF}]/gu, '')
-      .replace(/[\u{2B00}-\u{2BFF}]/gu, '')
-      .replace(/[\u200B-\u200D\uFEFF]/g, '')
-      .replace(/[ \t\u00A0]+/g, ' ')
-      .trim();
-  }
-
-  /* ================================================================
-     TTS 分段：换行 → 句切 → 逗切 → 硬切，最后合并过短段
-     ================================================================ */
-  function splitSentences(text) {
-    return text
-      .split(/(?<=[。！？；.!?;])\s*/)
-      .map(s => s.trim())
-      .filter(Boolean);
-  }
-
-  function splitByComma(text) {
-    return text
-      .split(/(?<=[，、,])/)
-      .map(s => s.trim())
-      .filter(Boolean);
-  }
-
-  function hardSplit(text, max) {
-    const chars = Array.from(text);
-    const out = [];
-    for (let i = 0; i < chars.length; i += max) {
-      out.push(chars.slice(i, i + max).join(''));
-    }
-    return out;
-  }
-
-  function segmentText(text) {
-    if (!text) return [];
-    const raw = [];
-    const lines = text.split(/\n+/);
-
-    for (const line of lines) {
-      const cleaned = line.replace(/\s+/g, ' ').trim();
-      if (!cleaned) continue;
-
-      for (const sentence of splitSentences(cleaned)) {
-        if (Array.from(sentence).length <= TTS_MAX_SEGMENT) {
-          raw.push(sentence);
-          continue;
-        }
-        const parts = splitByComma(sentence);
-        let cur = '';
-        for (const p of parts) {
-          const next = cur + p;
-          if (Array.from(next).length > TTS_MAX_SEGMENT && cur) {
-            raw.push(cur);
-            cur = p;
-          } else {
-            cur = next;
-          }
-        }
-        if (cur) {
-          if (Array.from(cur).length > TTS_MAX_SEGMENT) {
-            raw.push(...hardSplit(cur, TTS_MAX_SEGMENT));
-          } else {
-            raw.push(cur);
-          }
-        }
-      }
-    }
-
-    const merged = [];
-    for (const seg of raw) {
-      if (Array.from(seg).length < TTS_MIN_SEGMENT && merged.length) {
-        merged[merged.length - 1] += seg;
-      } else {
-        merged.push(seg);
-      }
-    }
-
-    const final = [];
-    for (const seg of merged) {
-      if (Array.from(seg).length > TTS_MAX_SEGMENT * 1.5) {
-        final.push(...hardSplit(seg, TTS_MAX_SEGMENT));
-      } else {
-        final.push(seg);
-      }
-    }
-    return final;
-  }
-
-  /* ================================================================
-     TTS 请求
-     ================================================================ */
-  async function requestTts(text, signal) {
-    const sliced = Array.from(text).slice(0, 500).join('');
-    const url = `${TTS_API}?type=${TTS_TYPE}&id=${TTS_VOICE_ID}&msg=${encodeURIComponent(sliced)}`;
-    const res = await fetch(url, { signal, cache: 'no-store' });
-    if (!res.ok) throw new Error(`TTS HTTP ${res.status}`);
-    const data = await res.json();
-    if (data.code !== 200 || !data.tts) {
-      const err = new Error(data.msg || 'TTS 合成失败');
-      err.ttsMsg = data.msg || '';
-      throw err;
-    }
-    return data.tts;
-  }
-
-  async function requestTtsWithRetry(text, signal, maxRetries = TTS_MAX_RETRIES) {
-    let lastErr = null;
-    for (let attempt = 0; attempt <= maxRetries; attempt++) {
-      if (signal?.aborted) {
-        const err = new Error('Aborted');
-        err.name = 'AbortError';
-        throw err;
-      }
-      try {
-        return await requestTts(text, signal);
-      } catch (err) {
-        if (err.name === 'AbortError') throw err;
-        lastErr = err;
-        if (attempt < maxRetries) {
-          const wait = Math.min(3000, TTS_RETRY_BASE_MS * Math.pow(2, attempt));
-          console.warn(
-            `[doushabao] TTS 重试 ${attempt + 1}/${maxRetries}，${wait}ms 后`,
-            err.ttsMsg || err.message
-          );
-          await new Promise(r => setTimeout(r, wait));
-        }
-      }
-    }
-    throw lastErr;
-  }
-
-  async function runWithConcurrency(tasks, limit, signal) {
-    const results = new Array(tasks.length);
-    let next = 0;
-    const workers = Array.from({ length: Math.min(limit, tasks.length) }, async () => {
-      while (true) {
-        const idx = next++;
-        if (idx >= tasks.length) return;
-        if (signal?.aborted) return;
-        try {
-          results[idx] = await tasks[idx]();
-        } catch {
-          results[idx] = null;
-        }
-      }
-    });
-    await Promise.all(workers);
-    return results;
-  }
-
-  /* ================================================================
-     TTS 播放
-     ================================================================ */
-  function playAudio(url, onStateChange, opts = {}) {
-    const { notifyIdle = true } = opts;
-    return new Promise((resolve) => {
-      const audio = new Audio(url);
-      ttsAudio = audio;
-
-      audio.addEventListener('play', () => {
-        ttsLoading = false;
-        ttsSpeaking = true;
-        onStateChange?.('playing');
-      });
-
-      audio.addEventListener('ended', () => {
-        ttsSpeaking = false;
-        ttsAudio = null;
-        if (notifyIdle) onStateChange?.('idle');
-        resolve(true);
-      });
-
-      audio.addEventListener('error', () => {
-        ttsSpeaking = false;
-        ttsLoading = false;
-        ttsAudio = null;
-        onStateChange?.('error', '音频播放失败');
-        resolve(false);
-      });
-
-      audio.play().catch(() => {
-        ttsSpeaking = false;
-        ttsLoading = false;
-        ttsAudio = null;
-        onStateChange?.('error', '自动播放被拦截');
-        resolve(false);
-      });
-    });
-  }
-
-  async function playMultiple(urls, onStateChange) {
-    for (let i = 0; i < urls.length; i++) {
-      if (!ttsAbort) return false;
-      const ok = await new Promise((resolve) => {
-        const audio = new Audio(urls[i]);
-        ttsAudio = audio;
-
-        audio.addEventListener('play', () => {
-          ttsLoading = false;
-          ttsSpeaking = true;
-          onStateChange?.('playing');
-        });
-
-        audio.addEventListener('ended', () => {
-          ttsAudio = null;
-          resolve(true);
-        });
-
-        audio.addEventListener('error', () => {
-          ttsAudio = null;
-          resolve(false);
-        });
-
-        audio.play().catch(() => {
-          ttsAudio = null;
-          resolve(false);
-        });
-      });
-      if (!ok) {
-        console.warn('[doushabao] 分段播放失败，继续下一段');
-      }
-    }
-
-    ttsSpeaking = false;
-    onStateChange?.('idle');
-    return true;
-  }
-
-  async function playTts(text, { onStateChange } = {}) {
-    stopTts();
-
-    const clean = cleanTextForTts(text);
-    if (!clean) return false;
-
-    const segments = segmentText(clean);
-    if (!segments.length) return false;
-
-    console.log(`[doushabao] TTS 切分为 ${segments.length} 段`);
-
-    ttsLoading = true;
-    ttsAbort = new AbortController();
-    const signal = ttsAbort.signal;
-    onStateChange?.('loading');
-
-    try {
-      // 1. 第一段优先请求，尽快出声
-      let firstUrl = null;
-      let firstIndex = 0;
-      for (let i = 0; i < segments.length; i++) {
-        if (!ttsAbort) return false;
-        try {
-          firstUrl = await requestTtsWithRetry(segments[i], signal);
-          firstIndex = i;
-          break;
-        } catch (err) {
-          if (err.name === 'AbortError') return false;
-          console.warn(`[doushabao] TTS 第 ${i + 1} 段失败，跳过`, err.ttsMsg || err.message);
-        }
-      }
-
-      if (!firstUrl) throw new Error('所有段落都合成失败，无法朗读');
-
-      // 2. 剩余段并发请求（上限 3）
-      const urls = new Array(segments.length).fill(null);
-      urls[firstIndex] = firstUrl;
-
-      const tasks = segments.map((seg, i) => {
-        if (i === firstIndex) return null;
-        return async () => {
-          try {
-            urls[i] = await requestTtsWithRetry(seg, signal);
-          } catch (err) {
-            if (err.name !== 'AbortError') {
-              console.warn(`[doushabao] TTS 第 ${i + 1} 段失败，跳过`, err.ttsMsg || err.message);
-            }
-          }
-        };
-      }).filter(Boolean);
-
-      const pendingPromise = runWithConcurrency(tasks, TTS_CONCURRENCY, signal);
-
-      // 3. 播放第一段（不切 idle，给后续段接管）
-      const firstOk = await playAudio(firstUrl, onStateChange, { notifyIdle: false });
-      if (!firstOk || !ttsAbort) return firstOk;
-
-      // 4. 等剩余请求完成
-      await pendingPromise;
-      if (!ttsAbort) return true;
-
-      // 5. 收集后续成功段
-      const playable = [];
-      for (let i = firstIndex + 1; i < urls.length; i++) {
-        if (urls[i]) playable.push(urls[i]);
-      }
-
-      if (!playable.length) {
-        onStateChange?.('idle');
-        return true;
-      }
-
-      return await playMultiple(playable, onStateChange);
-
-    } catch (e) {
-      if (e.name === 'AbortError') return false;
-      console.warn('[doushabao] TTS 失败', e);
-      ttsLoading = false;
-      ttsSpeaking = false;
-      ttsAudio = null;
-      onStateChange?.('error', e.ttsMsg || e.message || '朗读失败');
-      return false;
-    } finally {
-      if (ttsAbort) ttsAbort = null;
-    }
-  }
-
-  /* ================================================================
-     TTS 按钮 UI
-     ================================================================ */
-  function resetTtsUI(btn) {
-    if (!btn) return;
-    btn.classList.remove('is-speaking', 'is-loading');
-    btn.disabled = false;
-    const icon = btn.querySelector('.dsb-tts-icon');
-    const text = btn.querySelector('.dsb-tts-text');
-    if (icon) icon.textContent = '🔊';
-    if (text) text.textContent = '朗读';
-  }
-
-  function setTtsUI(btn, state, msg) {
-    if (!btn) return;
-    btn.classList.remove('is-speaking', 'is-loading');
-    const icon = btn.querySelector('.dsb-tts-icon');
-    const text = btn.querySelector('.dsb-tts-text');
-
-    if (state === 'loading') {
-      btn.classList.add('is-loading');
-      btn.disabled = true;
-      if (icon) icon.textContent = '⏳';
-      if (text) text.textContent = '合成中';
-      return;
-    }
-    if (state === 'playing') {
-      btn.classList.add('is-speaking');
-      btn.disabled = false;
-      if (icon) icon.textContent = '⏹';
-      if (text) text.textContent = '停止';
-      return;
-    }
-    if (state === 'error') {
-      btn.disabled = false;
-      if (icon) icon.textContent = '🔊';
-      if (text) text.textContent = (msg || '失败').slice(0, 8);
-      setTimeout(() => {
-        if (!btn.classList.contains('is-speaking') && !btn.classList.contains('is-loading')) {
-          resetTtsUI(btn);
-        }
-      }, 3000);
-      return;
-    }
-    resetTtsUI(btn);
-  }
-
-  async function onTtsClick(btn, text) {
-    // 点的是正在播的那条 → 停止
-    if (activeTtsBtn === btn && (ttsSpeaking || ttsLoading)) {
-      stopTts();
-      resetTtsUI(btn);
-      activeTtsBtn = null;
-      return;
-    }
-
-    // 停止其它按钮的播放
-    if (activeTtsBtn && activeTtsBtn !== btn) {
-      resetTtsUI(activeTtsBtn);
-    }
-    stopTts();
-    activeTtsBtn = btn;
-
-    await playTts(text, {
-      onStateChange: (state, msg) => {
-        setTtsUI(btn, state, msg);
-        if ((state === 'idle' || state === 'error') && activeTtsBtn === btn) {
-          activeTtsBtn = null;
-        }
-      },
-    });
-  }
-
-  /* ================================================================
      知识库（从 data.txt 异步加载）
      ================================================================ */
   const SYSTEM_RULES = [
@@ -727,12 +285,8 @@
     name: '豆沙包',
     icon: './assets/doushabao.svg',
     initialRoute: 'home',
-    version: '1.2.5',
+    version: '1.2.6',
     devices: ['iwuji', 'pc'],
-
-    /* ★ 生命周期：后台/被杀时停掉 TTS 朗读 */
-    background() { stopTts(); },
-    onShutdown() { stopTts(); },
 
     styles: `
       .dsb-page {
@@ -823,42 +377,6 @@
         0%, 60%, 100% { opacity: .3; }
         30% { opacity: 1; }
       }
-
-      .dsb-tts-row {
-        display: flex;
-        justify-content: flex-end;
-        margin-top: 4px;
-      }
-      .dsb-tts-btn {
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-        height: 48px;
-        padding: 0 16px;
-        border: 1px solid var(--wj-border, #e6e9ef);
-        border-radius: 15px;
-        background: transparent;
-        color: var(--wj-text-dim);
-        font: inherit;
-        font-size: var(--wj-fs-xs, 12px);
-        font-weight: 500;
-        cursor: pointer;
-        transition: color .15s, border-color .15s, background .15s, opacity .15s;
-        -webkit-tap-highlight-color: transparent;
-      }
-      .dsb-tts-btn:hover:not(:disabled) {
-        color: var(--wj-primary, #3a6ff0);
-        border-color: var(--wj-primary, #3a6ff0);
-      }
-      .dsb-tts-btn:active:not(:disabled) { transform: scale(.96); }
-      .dsb-tts-btn:disabled { opacity: .45; cursor: not-allowed; }
-      .dsb-tts-btn.is-speaking {
-        color: var(--wj-primary, #3a6ff0);
-        border-color: var(--wj-primary, #3a6ff0);
-        background: rgba(58, 111, 240, .08);
-      }
-      .dsb-tts-btn.is-loading { color: var(--wj-text-dim); }
-      .dsb-tts-icon { font-size: 13px; line-height: 1; }
 
       .dsb-footer {
         flex: 0 0 auto;
@@ -956,16 +474,6 @@
             body.className = 'dsb-msg-body';
             wrap.appendChild(body);
 
-            const ttsRow = document.createElement('div');
-            ttsRow.className = 'dsb-tts-row';
-            const ttsBtn = document.createElement('button');
-            ttsBtn.className = 'dsb-tts-btn';
-            ttsBtn.type = 'button';
-            ttsBtn.disabled = true;
-            ttsBtn.innerHTML = '<span class="dsb-tts-icon">🔊</span><span class="dsb-tts-text">朗读</span>';
-            ttsRow.appendChild(ttsBtn);
-            wrap.appendChild(ttsRow);
-
             const disclaimer = document.createElement('div');
             disclaimer.className = 'dsb-disclaimer';
             disclaimer.textContent = '内容由 AI 生成，请仔细甄别';
@@ -974,7 +482,7 @@
 
             chatEl.appendChild(wrap);
             chatEl.scrollTop = chatEl.scrollHeight;
-            return { wrap, body, disclaimer, ttsBtn };
+            return { wrap, body, disclaimer };
           }
 
           function streamText(el, text) {
@@ -1013,14 +521,7 @@
             sendBtn.disabled = true;
             inputEl.disabled = true;
 
-            // 打断上一条正在播的朗读，并复位它的按钮
-            if (activeTtsBtn) {
-              resetTtsUI(activeTtsBtn);
-              activeTtsBtn = null;
-            }
-            stopTts();
-
-            const { body, disclaimer, ttsBtn } = addBotShell();
+            const { body, disclaimer } = addBotShell();
             body.innerHTML = '<span class="dsb-thinking"><span></span><span></span><span></span></span>';
 
             const t0 = Date.now();
@@ -1037,10 +538,6 @@
             body.innerHTML = '';
             await streamText(body, answer);
             disclaimer.style.display = 'block';
-
-            // 流式结束后启用朗读
-            ttsBtn.disabled = false;
-            ttsBtn.addEventListener('click', () => onTtsClick(ttsBtn, answer));
 
             busy = false;
             sendBtn.disabled = false;
@@ -1060,11 +557,6 @@
 
           return () => {
             disposed = true;
-            if (activeTtsBtn) {
-              resetTtsUI(activeTtsBtn);
-              activeTtsBtn = null;
-            }
-            stopTts();
           };
         },
       },

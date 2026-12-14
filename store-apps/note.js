@@ -68,7 +68,7 @@
     name: '备忘录',
     icon: './assets/note.svg',
     initialRoute: 'home',
-    version: '1.1.9',
+    version: '1.2.0',
     /* ★ 生命周期：被杀时释放缓存（后台保留以便快速恢复） */
     onShutdown() {
       notesCache = [];
@@ -80,45 +80,21 @@
       .note-page {
         position: absolute;
         inset: 0;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior: contain;
         background: var(--wj-bg);
-        display: flex;
-        flex-direction: column;
-        padding-top: var(--statusbar-h);
       }
-
+      /* 标题栏 sticky 钉顶，内容从半透明渐变下滚过，渐变可见 */
       .note-header {
-        flex: 0 0 96px;              /* 固定高度，不随标题/提示字体变化抖动 */
-        height: 96px;
-        box-sizing: border-box;
-        display: flex;
-        align-items: center;
-        gap: 17px;
-        padding: 0 22px;
+        position: sticky; top: 0; z-index: 6;
+        padding-left: 22px; padding-right: 22px;
       }
-
-      .note-header__text {
-        flex: 1 1 auto;
-        min-width: 0;
-        height: 100%;
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        gap: 14px;                /* 标题“全部备忘”与提示“长按删除”之间的间距 */
-      }
-
-      /* 固定行高并清除 h2 默认外边距，header 高度不再随字体/内容变化 */
-      .note-header .wj-title {
-        margin: 0;
-        line-height: 34px;
-        height: 34px;
-      }
-
+      .note-list { padding-top: 4px; }
       .note-hint {
         font-size: var(--wj-fs-lg);        /* 整体调大 */
         color: var(--wj-text-dim);
         letter-spacing: .3px;
-        line-height: 28px;
-        height: 28px;
       }
 
       .note-add-btn {
@@ -151,15 +127,11 @@
       }
 
       .note-list {
-        flex: 1 1 auto;
-        min-height: 0;
-        overflow-y: auto;
-        -webkit-overflow-scrolling: touch;
-        overscroll-behavior: contain;
-        padding: 4px 16px 20px;          /* ★ 顶部 +4，跟 header 有点呼吸 */
+        /* 由 .note-page 统一滚动，这里自然撑开，避免嵌套滚动吞触摸 */
+        padding: 4px 16px 20px;
         display: flex;
         flex-direction: column;
-        gap: 8px;                        /* ★ 10 → 8 更紧凑 */
+        gap: 8px;
       }
 
       .note-card {
@@ -296,14 +268,15 @@
     routes: {
       home: {
         name: 'home',
+        statusBar: { gradient: false },
 
         render() {
           return `
             <div class="note-page">
-              <div class="note-header">
-                <div class="note-header__text">
-                  <h2 class="wj-title">全部备忘</h2>
-                  <div class="note-hint">长按删除</div>
+              <div class="wj-titlebar note-header">
+                <div class="wj-titlebar__text note-header__text">
+                  <h2 class="wj-titlebar__title">全部备忘</h2>
+                  <div class="wj-titlebar__subtitle note-hint">长按删除</div>
                 </div>
                 <button class="note-add-btn" id="noteAddBtn" type="button" aria-label="新建">
                   <svg viewBox="0 0 24 24" fill="none"

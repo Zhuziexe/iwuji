@@ -1865,7 +1865,10 @@
              backdrop 只覆盖本窗口 → 对话框在窗口中央。 */
           const dialogLink = document.createElement('link');
           dialogLink.rel = 'stylesheet';
-          dialogLink.href = new URL('./dialog-pc.css', document.baseURI).href;
+          /* 用 openzhuzi.js 的仓库根基准解析，避免 iframe/base 变化导致 404 */
+          dialogLink.href = (window.OpenZhuzi && window.OpenZhuzi.resolve)
+            ? window.OpenZhuzi.resolve('zhuzios/dialog-pc.css')
+            : new URL('./dialog-pc.css', document.baseURI).href;
           shadow.appendChild(dialogLink);
 
           const appStyle = document.createElement('style');

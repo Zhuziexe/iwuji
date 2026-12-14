@@ -393,7 +393,7 @@
     name: '设置',
     icon: '../assets/settings.svg',
     initialRoute: 'home',
-    version: '1.2.3',
+    version: '1.2.4',
 
     foreground() {
       try { foregroundRefresh?.(); } catch (e) { console.error('[settings foreground]', e); }
@@ -406,12 +406,17 @@
         -webkit-overflow-scrolling: touch;
         overscroll-behavior: contain;
         touch-action: pan-y;
-        padding: 25px 22px 39px;
-        padding-top: calc(25px + var(--statusbar-h));
         background: var(--wj-bg);
+        box-sizing: border-box;
+        padding: 0 22px 39px;
         display: flex;
         flex-direction: column;
         gap: 17px;
+      }
+      /* 标题栏 sticky 钉顶：内容从半透明渐变下滚过 → 渐变可见 */
+      .settings-page > .wj-titlebar {
+        margin: 0 -22px;              /* 撑满整行 */
+        padding-left: 22px; padding-right: 22px;
       }
       .settings-section {
         flex: 0 0 auto;
@@ -929,7 +934,8 @@
         flex-direction:column; align-items:center; }
       .lkc-preview-clock .lkc-root { width:100%; }
       .lkc-btn {
-        width:100%; min-height:64px; border:0; border-radius:16px;
+        width:100%; min-height:64px; border:0; border-radius:20px;
+        margin-bottom:8px;
         background:var(--wj-primary); color:#fff; font:inherit;
         font-size:var(--wj-fs-lg); font-weight:700; cursor:pointer;
       }
@@ -1387,11 +1393,17 @@
     routes: {
       home: {
         name: 'home',
+        statusBar: { gradient: false },
 
         render() {
           return `
             <div class="settings-page">
-              <div class="wj-title">设置</div>
+              <div class="wj-titlebar">
+              <div class="wj-titlebar__text">
+                <h2 class="wj-titlebar__title">设置</h2>
+              </div>
+            </div>
+              
 
               <div class="settings-section">
                 <div class="settings-item" data-act="about">
@@ -1520,11 +1532,17 @@
 
       about: {
         name: 'about',
+        statusBar: { gradient: false },
 
         render() {
           return `
             <div class="settings-page">
-              <div class="wj-title">关于本机</div>
+              <div class="wj-titlebar">
+              <div class="wj-titlebar__text">
+                <h2 class="wj-titlebar__title">关于本机</h2>
+              </div>
+            </div>
+              
 
               <div class="settings-about-card">
                 <div class="settings-about-card__title">${OS_NAME()}</div>
@@ -1547,7 +1565,7 @@
                 </div>
                 <div class="settings-row">
                   <span>OpenZhuzi版本</span>
-                  <span class="settings-row__value">1.0 Release</span>
+                  <span class="settings-row__value">2.0 Release</span>
                 </div>
               </div>
 
@@ -1648,11 +1666,17 @@
 
       wlan: {
         name: 'wlan',
+        statusBar: { gradient: false },
 
         render() {
           return `
             <div class="settings-page">
-              <div class="wj-title">WLAN</div>
+              <div class="wj-titlebar">
+              <div class="wj-titlebar__text">
+                <h2 class="wj-titlebar__title">WLAN</h2>
+              </div>
+            </div>
+              
 
               <div class="settings-section">
                 <div class="settings-row">
@@ -1671,13 +1695,19 @@
 
       orangeshare: {
         name: 'orangeshare',
+        statusBar: { gradient: false },
 
         render() {
           let num = '';
           try { num = window.WujiShare?.getNumber?.() || ''; } catch { }
           return `
             <div class="settings-page">
-              <div class="wj-title">橙子分享</div>
+              <div class="wj-titlebar">
+              <div class="wj-titlebar__text">
+                <h2 class="wj-titlebar__title">橙子分享</h2>
+              </div>
+            </div>
+              
 
               <div class="settings-section">
                 <div class="settings-row">
@@ -1731,11 +1761,17 @@
 
       cellular: {
         name: 'cellular',
+        statusBar: { gradient: false },
 
         render() {
           return `
             <div class="settings-page">
-              <div class="wj-title">移动数据</div>
+              <div class="wj-titlebar">
+              <div class="wj-titlebar__text">
+                <h2 class="wj-titlebar__title">移动数据</h2>
+              </div>
+            </div>
+              
 
               <div class="settings-section">
                 <div class="settings-row">
@@ -1754,11 +1790,17 @@
 
       storage: {
         name: 'storage',
+        statusBar: { gradient: false },
 
         render() {
           return `
             <div class="settings-page">
-              <div class="wj-title">存储</div>
+              <div class="wj-titlebar">
+              <div class="wj-titlebar__text">
+                <h2 class="wj-titlebar__title">存储</h2>
+              </div>
+            </div>
+              
 
               <div class="storage-card">
                 <div class="storage-percent" id="storagePercent">--%</div>
@@ -2060,7 +2102,12 @@
         render() {
           return `
             <div class="settings-page">
-              <div class="wj-title">应用管理</div>
+              <div class="wj-titlebar">
+              <div class="wj-titlebar__text">
+                <h2 class="wj-titlebar__title">应用管理</h2>
+              </div>
+            </div>
+              
               <div class="settings-section" id="appManageList"></div>
             </div>
           `;
@@ -2262,11 +2309,17 @@
 
       biometric: {
         name: 'biometric',
+        statusBar: { gradient: false },
 
         render() {
           return `
             <div class="settings-page">
-              <div class="wj-title">生物识别和密码</div>
+              <div class="wj-titlebar">
+              <div class="wj-titlebar__text">
+                <h2 class="wj-titlebar__title">生物识别和密码</h2>
+              </div>
+            </div>
+              
               <div class="settings-section" id="bioList"></div>
             </div>
           `;
@@ -2323,6 +2376,7 @@
 
       sound: {
         name: 'sound',
+        statusBar: { gradient: false },
 
         render() {
           const vol = (window.WujiControlCenter?.getVolume?.())
@@ -2333,7 +2387,12 @@
 
           return `
             <div class="settings-page">
-              <div class="wj-title">铃声和音量</div>
+              <div class="wj-titlebar">
+              <div class="wj-titlebar__text">
+                <h2 class="wj-titlebar__title">铃声和音量</h2>
+              </div>
+            </div>
+              
 
               <div class="settings-section"
                    style="padding:20px 25px;gap:17px;display:flex;flex-direction:column;">
@@ -2441,13 +2500,19 @@
 
       display: {
         name: 'display',
+        statusBar: { gradient: false },
 
         render() {
           const b = (window.WujiControlCenter?.getBrightness?.())
             ?? Store.get('wujios.brightness', 80);
           return `
             <div class="settings-page">
-              <div class="wj-title">显示和亮度</div>
+              <div class="wj-titlebar">
+              <div class="wj-titlebar__text">
+                <h2 class="wj-titlebar__title">显示和亮度</h2>
+              </div>
+            </div>
+              
 
               <div class="settings-section"
                    style="padding:20px 25px;gap:17px;display:flex;flex-direction:column;">
@@ -2616,11 +2681,17 @@
 
       personalize: {
         name: 'personalize',
+        statusBar: { gradient: false },
 
         render() {
           return `
             <div class="settings-page">
-              <div class="wj-title">桌面和个性化</div>
+              <div class="wj-titlebar">
+              <div class="wj-titlebar__text">
+                <h2 class="wj-titlebar__title">桌面和个性化</h2>
+              </div>
+            </div>
+              
 
               <div class="settings-section">
                 <div class="settings-item" data-act="themes">
@@ -2817,12 +2888,18 @@
 
       themes: {
         name: 'themes',
+        statusBar: { gradient: false },
 
         render() {
           const sys = Array.isArray(window.SYSTEM_THEMES) ? window.SYSTEM_THEMES : [];
           return `
             <div class="settings-page">
-              <div class="wj-title">主题</div>
+              <div class="wj-titlebar">
+              <div class="wj-titlebar__text">
+                <h2 class="wj-titlebar__title">主题</h2>
+              </div>
+            </div>
+              
 
               <div style="font-size: var(--wj-fs-lg);font-weight:600;color:var(--wj-text);">系统主题</div>
               <div class="theme-grid" id="sysThemeGrid">
@@ -3138,11 +3215,17 @@
       },
       backup: {
         name: 'backup',
+        statusBar: { gradient: false },
 
         render() {
           return `
             <div class="settings-page">
-              <div class="wj-title">备份和恢复</div>
+              <div class="wj-titlebar">
+              <div class="wj-titlebar__text">
+                <h2 class="wj-titlebar__title">备份和恢复</h2>
+              </div>
+            </div>
+              
 
               <div class="settings-section">
                 <div class="settings-item" data-act="export" style="justify-content:center;">
@@ -3244,11 +3327,17 @@
       },
       devmode: {
         name: 'devmode',
+        statusBar: { gradient: false },
 
         render() {
           return `
             <div class="settings-page">
-              <div class="wj-title">开发者选项</div>
+              <div class="wj-titlebar">
+              <div class="wj-titlebar__text">
+                <h2 class="wj-titlebar__title">开发者选项</h2>
+              </div>
+            </div>
+              
 
               <div class="settings-section">
                 <div class="settings-item" id="sideloadPick">

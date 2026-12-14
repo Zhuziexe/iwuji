@@ -60,22 +60,21 @@
     name: '竹子画板',
     icon: './assets/canvas.jpg',
     initialRoute: 'home',
-    version: '1.3.3',
+    version: '1.3.4',
     author: 'Zhuzi',
     devices: ['iwuji', 'pc'],
 
     styles: `
       /* ---------- 主页 ---------- */
-      .zc-home { position: absolute; inset: 0; display: flex; flex-direction: column;
+      .zc-home { position: absolute; inset: 0; overflow-y: auto;
+        -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
         background: var(--wj-bg, #fff); }
-      .zc-home__head {
-        flex: 0 0 auto;
-        padding: calc(var(--statusbar-h, 36px) + 10px) 16px 8px;
-        display: flex; align-items: center; gap: 12px;
-      }
+      /* 标题栏 sticky 钉顶，内容从渐变下滚过 */
+      .zc-home__head { position: sticky; top: 0; z-index: 6;
+        padding: calc(var(--statusbar-h, 36px) + 10px) 16px 14px; }
       .zc-home__text { flex: 1 1 auto; min-width: 0; }
-      .zc-home__title { margin: 0; font-size: 28px; font-weight: 700; color: var(--wj-text); }
-      .zc-home__hint { font-size: 18px; color: var(--wj-text-dim, #98a1b0); margin-top: 4px; }
+      .zc-home__title { margin: 0; }
+      .zc-home__hint { font-size: var(--wj-fs-lg); color: var(--wj-text-dim, #98a1b0); }
       .zc-add {
         flex: 0 0 auto; width: 60px; height: 60px; padding: 0;
         border: 0; border-radius: 50%;
@@ -87,8 +86,7 @@
       .zc-add:active { transform: scale(.9); background: #689f38; }
       .zc-add svg { width: 30px; height: 30px; display: block; pointer-events: none; }
 
-      .zc-list { flex: 1 1 auto; min-height: 0; overflow-y: auto;
-        -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+      .zc-list { /* 由 .zc-home 统一滚动 */
         padding: 4px 16px 20px; display: flex; flex-direction: column; gap: 8px; }
       .zc-card {
         padding: 14px; border-radius: 8px;
@@ -204,6 +202,7 @@
       /* ---------------- 主页 ---------------- */
       home: {
         name: 'home',
+        statusBar: { gradient: false },
         render(routeCtx) {
           const S = session(routeCtx.nav);
           const items = S.list || [];
@@ -220,10 +219,10 @@
 
           return `
             <div class="zc-home">
-              <div class="zc-home__head">
-                <div class="zc-home__text">
-                  <h2 class="zc-home__title">全部画布</h2>
-                  <div class="zc-home__hint">长按画布可重命名或删除</div>
+              <div class="wj-titlebar zc-home__head">
+                <div class="wj-titlebar__text zc-home__text">
+                  <h2 class="wj-titlebar__title zc-home__title">全部画布</h2>
+                  <div class="wj-titlebar__subtitle zc-home__hint">长按画布可重命名或删除</div>
                 </div>
                 <button class="zc-add" id="zcAdd" type="button" aria-label="新建画布">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"

@@ -202,7 +202,7 @@
     name: '图库',
     icon: '../assets/photos.svg',
     initialRoute: 'home',
-    version: '1.4.3',
+    version: '1.4.4',
 
     /* ★ 回到前台时重新加载列表（拍照/删除后切回即最新）。
        用函数钩子，不再依赖事件广播。 */
@@ -216,13 +216,19 @@
         display: flex; flex-direction: column;
         background: var(--wj-bg);
         overflow: hidden;
-        padding-top: var(--statusbar-h, 0px);
       }
 
+      /* 渐变标题栏浮在滚动区上方（内容从其透明段透出） */
+      .ph-page > .ph-header {
+        position: absolute; left: 0; right: 0; top: 0;
+        z-index: 6;
+        background: linear-gradient(to bottom,
+            #fff 0%, rgba(255,255,255,.86) 45%, rgba(255,255,255,0) 100%);
+      }
       .ph-header {
         flex: 0 0 auto;
         display: flex; align-items: center; gap: 8px;
-        padding: 12px 16px 8px;
+        padding: calc(var(--statusbar-h, 0px) + 12px) 16px 14px;
       }
       .ph-header .wj-title { margin: 0; }
       .ph-count {
@@ -243,6 +249,14 @@
         -webkit-tap-highlight-color: transparent;
         transition: opacity .12s, transform .1s, background .12s;
       }
+      .ph-stats {
+        position: relative;
+        z-index: 1;
+        text-align: center;
+        font-size: var(--wj-fs-sm);
+        color: var(--wj-text-dim);
+        padding: 4px 0 10px;
+      }
       .ph-select-btn:active { transform: scale(.96); opacity: .85; }
       .ph-select-btn.is-active {
         background: var(--wj-text-muted, #5b6478);
@@ -257,6 +271,7 @@
         -webkit-overflow-scrolling: touch;
         overscroll-behavior: contain;
         position: relative;
+        padding-top: calc(var(--statusbar-h, 0px) + 66px);   /* 让开浮层标题栏 */
       }
       .ph-spacer {
         position: relative;
@@ -267,7 +282,7 @@
       .ph-cell {
         position: absolute;
         overflow: hidden;
-        border-radius: 4px;
+        border-radius: 0;
         background: #eef1f6;
         cursor: pointer;
         -webkit-tap-highlight-color: transparent;
@@ -278,7 +293,7 @@
         position: absolute;
         inset: 0;
         border: 3px solid var(--wj-primary, #3a6ff0);
-        border-radius: 4px;
+        border-radius: 0;
         box-sizing: border-box;
         pointer-events: none;
       }
@@ -635,16 +650,18 @@
 
       home: {
         name: 'home',
+        statusBar: { gradient: false },
 
         render() {
           return `
             <div class="ph-page">
               <div class="ph-header">
-                <h2 class="wj-title">照片</h2>
+                <h2 class="wj-title">图库</h2>
                 <span class="ph-count" id="phCount"></span>
                 <button class="ph-select-btn" id="phSelectBtn" type="button">选择</button>
               </div>
               <div class="ph-scroll" id="phScroll">
+                <div class="ph-stats" id="phStats"></div>
                 <div class="ph-spacer" id="phSpacer"></div>
                 <div class="ph-empty" id="phEmpty" hidden>
                   还没有照片或视频<br>打开相机拍一张吧
@@ -899,7 +916,12 @@
             }
             updateSelectionUI();
 
-            countEl.textContent = files.length ? `共 ${files.length} 项` : '';
+            const nImg = files.filter(f => !isVideoName(f.name)).length;
+            const nVid = files.length - nImg;
+            const statsText = files.length ? `${nImg}图片，${nVid}视频` : '';
+            countEl.textContent = '';
+            const statsEl = root.querySelector('#phStats');
+            if (statsEl) statsEl.textContent = statsText;
 
             if (!files.length) {
               emptyEl.hidden = false;

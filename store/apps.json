@@ -1,5 +1,5 @@
 {
-  "version": 34,
+  "version": 35,
   "updatedAt": "2026-12-14",
   "apps": [
     {
@@ -16,7 +16,7 @@
       "bundle": "com.wujinb.wmall",
       "name": "吴际商城",
       "icon": "./assets/wmall.svg",
-      "version": "1.1.4",
+      "version": "1.1.5",
       "author": "Wuji",
       "description": "吴际商城官方正版",
       "longdescription": "吴际商城，购买 iWuji 系列产品。",
@@ -96,7 +96,7 @@
       "bundle": "com.wujinb.doushabao",
       "name": "豆沙包",
       "icon": "./assets/doushabao.svg",
-      "version": "1.2.5",
+      "version": "1.2.6",
       "author": "Wuji",
       "description": "豆沙包官方正版",
       "longdescription": "豆沙包，你的无能AI助手",
@@ -156,7 +156,7 @@
       "bundle": "com.openzhuzi.note",
       "name": "备忘录",
       "icon": "./assets/note.svg",
-      "version": "1.1.9",
+      "version": "1.2.0",
       "author": "Wuji",
       "description": "备忘录官方正版",
       "longdescription": "WujiOS系统备忘录",
@@ -325,7 +325,7 @@
       "bundle": "com.zhuzi.canvas",
       "name": "竹子画板",
       "icon": "./assets/canvas.jpg",
-      "version": "1.3.3",
+      "version": "1.3.4",
       "author": "Zhuzi",
       "description": "一个只属于你的画板",
       "longdescription": "一个只属于你的画板。多个画布任意新建、重命名与删除，支持画笔、橡皮、填充、粗细与容积调节，一键导出到图库。",

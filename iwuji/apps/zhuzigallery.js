@@ -3,17 +3,27 @@ WujiApps.register({
   name: '应用市场',
   icon: '../assets/zhuzigallery.svg',
   initialRoute: 'home',
-  version: '1.0.7',
+  version: '1.0.8',
   styles: `
     .market-page {
       position: absolute;
       inset: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--wj-bg);
+    }
+    /* 标题栏浮在滚动区之上：滚动内容从渐变透明段透出，渐变才可见 */
+    .market-page > .wj-titlebar {
+      position: absolute;
+      left: 0; right: 0; top: 0;
+    }
+    .market-scroll {
+      flex: 1 1 auto;
+      min-height: 0;
       overflow-y: auto;
       -webkit-overflow-scrolling: touch;
       overscroll-behavior: contain;
-      padding: 25px 22px 39px;
-      padding-top: calc(25px + var(--statusbar-h));
-      background: var(--wj-bg);
+      padding: calc(62px + var(--statusbar-h, 0px)) 22px 39px;   /* 顶部让开标题栏，不多留白 */
     }
 
     .market-list {
@@ -255,12 +265,19 @@ WujiApps.register({
   routes: {
     home: {
       name: 'home',
+      statusBar: { gradient: false },
 
       render() {
         return `
           <div class="market-page">
-            <h2 class="wj-title">应用市场</h2>
-            <div id="marketList" class="market-empty">加载中...</div>
+            <div class="wj-titlebar">
+              <div class="wj-titlebar__text">
+                <h2 class="wj-titlebar__title">应用市场</h2>
+              </div>
+            </div>
+            <div class="market-scroll">
+              <div id="marketList" class="market-empty">加载中...</div>
+            </div>
           </div>
         `;
       },
@@ -477,7 +494,7 @@ WujiApps.register({
       render(routeCtx) {
         const app = routeCtx.data?.app;
         if (!app) {
-          return `<div class="market-page"><div class="market-empty">应用不存在</div></div>`;
+          return `<div class="market-page"><div class="market-scroll"><div class="market-empty">应用不存在</div></div></div>`;
         }
 
         const D = window.WujiDevices;

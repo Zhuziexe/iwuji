@@ -1143,9 +1143,15 @@ window.WujiApps = (() => {
   /* =========================================================
      设备过滤
      ========================================================= */
-  /* ★ 单一数据源：OpenZhuzi.config.deviceosname */
-  const CUR_PLATFORM = (window.OpenZhuzi && window.OpenZhuzi.config.deviceosname) || 'wujios';
-  const CUR_DEVICE = window.WujiDevices?.currentDevice?.() || 'iwuji';
+  /* ★ 单一数据源：OpenZhuzi.config.deviceosname
+     ★★ 不能在模块加载时缓存！外壳在 openzhuzi.js 之后才设置 config，
+        缓存会永远停留在默认 'wujios'→'iwuji'，导致电脑被当成 iWuji
+        （仅 iwuji 的应用如吴际MC 会漏到桌面端）。改为每次动态读取。 */
+  const curPlatform = () => (window.OpenZhuzi && window.OpenZhuzi.config.deviceosname) || 'wujios';
+  const curDevice = () => (window.WujiDevices?.currentDevice?.()
+    || (window.OpenZhuzi?.toDeviceId
+      ? window.OpenZhuzi.toDeviceId(curPlatform())
+      : (curPlatform() === 'zhuzios' ? 'pc' : 'iwuji')));
 
   /**
    * 判断 meta / record 是否适用于当前设备。
@@ -1159,8 +1165,9 @@ window.WujiApps = (() => {
   function deviceAllowed(meta) {
     if (!meta) return true;
     const D = window.WujiDevices;
+    const cur = curDevice();
     if (D?.deviceAllowed) {
-      return D.deviceAllowed(meta, CUR_DEVICE);
+      return D.deviceAllowed(meta, cur);
     }
     /* 兜底：WujiDevices 未加载时也能工作 */
     const list = Array.isArray(meta.devices) && meta.devices.length
@@ -1169,7 +1176,7 @@ window.WujiApps = (() => {
     if (!list || !list.length) return true;
     return list.some(v => {
       const d = v === 'wujios' ? 'iwuji' : v === 'zhuzios' ? 'pc' : v;
-      return d === CUR_DEVICE || d === CUR_PLATFORM;
+      return d === cur || d === curPlatform();
     });
   }
 
@@ -1492,8 +1499,8 @@ window.WujiApps = (() => {
     },
 
     get isBooted() { return booted; },
-    get currentPlatform() { return CUR_PLATFORM; },
-    get currentDevice() { return CUR_DEVICE; },
+    get currentPlatform() { return curPlatform(); },
+    get currentDevice() { return curDevice(); },
     supportsFile,
     visible() {
       return [...builtin.values(), ...installed.values()]
@@ -5481,6 +5488,31 @@ window.WujiAppInstaller = (() => {
               }
             }
           } catch (e) { console.warn('[migrate] OPFS 数据目录迁移失败', e); }
+
+          /* --- 5) 桌面布局 desktopLayout：槽位里的 bundle 同步改名 ---
+             若不迁移，槽位仍是 com.wujios.*，restore 后 normalizeSlots()
+             会把它们当幽灵图标清空，seedFromRegistry() 再把应用塞进空槽，
+             造成「升级后系统应用图标位置变了」。这里就地改名，位置完全保留。 */
+          try {
+            const layout = Store.get('desktopLayout', null);
+            if (layout && Array.isArray(layout.pages)) {
+              let layoutChanged = false;
+              for (const page of layout.pages) {
+                if (!page || !Array.isArray(page.slots)) continue;
+                for (let i = 0; i < page.slots.length; i++) {
+                  const nb = renameBundle(page.slots[i]);
+                  if (nb !== page.slots[i]) {
+                    page.slots[i] = nb;
+                    layoutChanged = true;
+                  }
+                }
+              }
+              if (layoutChanged) {
+                Store.set('desktopLayout', layout);
+                console.log('[migrate] 已迁移 desktopLayout 图标槽位 com.wujios.* → com.openzhuzi.*');
+              }
+            }
+          } catch (e) { console.warn('[migrate] desktopLayout 迁移失败', e); }
         }
       } catch (e) { console.warn('[migrate] 数据迁移异常', e); }
 
@@ -7607,10 +7639,10 @@ const BUILTIN_APPS = [
     { bundlename: 'com.openzhuzi.weather', name: '天气', icon: './assets/weather.svg', src: 'iwuji/apps/weather.js', version: '1.1.6' },
     { bundlename: 'com.openzhuzi.camera', name: '相机', icon: './assets/camera.svg', src: 'iwuji/apps/camera.js', version: '1.5.1' },
     { bundlename: 'com.openzhuzi.clock', name: '时钟', icon: './assets/clock.svg', src: 'iwuji/apps/clock.js', version: '1.1.5' },
-    { bundlename: 'com.openzhuzi.settings', name: '设置', icon: './assets/settings.svg', src: 'iwuji/apps/settings.js', version: '1.2.3' },
-    { bundlename: 'com.openzhuzi.photos', name: '图库', icon: './assets/photos.svg', src: 'iwuji/apps/photos.js', version: '1.4.3' },
+    { bundlename: 'com.openzhuzi.settings', name: '设置', icon: './assets/settings.svg', src: 'iwuji/apps/settings.js', version: '1.2.4' },
+    { bundlename: 'com.openzhuzi.photos', name: '图库', icon: './assets/photos.svg', src: 'iwuji/apps/photos.js', version: '1.4.4' },
     { bundlename: 'com.openzhuzi.recorder', name: '录音机', icon: './assets/recorder.svg', src: 'iwuji/apps/recorder.js', version: '1.1.1' },
-    { bundlename: 'com.openzhuzi.zhuzigallery', name: '应用市场', icon: './assets/zhuzigallery.svg', src: 'iwuji/apps/zhuzigallery.js', version: '1.0.7' },
+    { bundlename: 'com.openzhuzi.zhuzigallery', name: '应用市场', icon: './assets/zhuzigallery.svg', src: 'iwuji/apps/zhuzigallery.js', version: '1.0.8' },
     { bundlename: 'com.openzhuzi.calculator', name: '计算器', icon: './assets/calculator.svg', src: 'iwuji/apps/calculator.js', version: '1.0.2' },
     { bundlename: 'com.openzhuzi.themes', name: '主题', icon: './assets/themes.svg', src: 'iwuji/apps/themes.js', version: '1.0.2' },
     { bundlename: 'com.openzhuzi.taskmgr', name: '任务管理器', icon: './assets/taskmgr.svg', src: 'iwuji/apps/taskmgr.js', version: '1.0.1', devices: ['pc'] },
@@ -7671,14 +7703,29 @@ window.PRELOAD_SCRIPTS = PRELOAD_SCRIPTS;
     };
   }
 
-  /* 输入法：无自绘输入法时退化为原生 input（getFieldText/setFieldText 直接读写 value） */
-  if (!window.WJ_IME) {
-    window.WJ_IME = {
+  /* 输入法：
+     ★ 电脑端 capabilities.ime=false 且没有真实 WJ_IME —— 绝不能造一个
+       window.WJ_IME，否则应用会误判为「有自绘输入法」而渲染 data-wj-field 的 div，
+       硬件键盘完全打不进字。
+     ★ 能力由外壳在 openzhuzi.js 之后设定，所以这里用 getter 延迟到读取时判断：
+       - iwuji：壳稍后加载真实 ime.js（覆盖 getter），有真 IME；
+       - zhuzios：ime=false，getter 恒返回 undefined → 应用退回原生 <input>。 */
+  if (!('WJ_IME' in window)) {
+    const imeStub = {
       getFieldText: el => (el && el.value != null ? el.value : ''),
       setFieldText: (el, v) => { if (el) el.value = v == null ? '' : v; },
       clearField: el => { if (el) el.value = ''; },
       hide() { }, ensureFieldStyle() { },
     };
+    let realIme = null;
+    Object.defineProperty(window, 'WJ_IME', {
+      configurable: true,
+      get() {
+        if (realIme) return realIme;
+        return OZ.can('ime') ? imeStub : undefined;
+      },
+      set(v) { realIme = v; },   // ime.js 加载后赋值真实实现
+    });
   }
 
   /* 多任务 / 边缘手势 / 桌面布局：无该能力时提供空实现 */
@@ -7696,7 +7743,7 @@ window.PRELOAD_SCRIPTS = PRELOAD_SCRIPTS;
   OZ.capability = {
     controlCenter: window.WujiControlCenter,
     panelSystem: window.PanelSystem,
-    ime: window.WJ_IME,
+    get ime() { return window.WJ_IME; },   // 动态：真实 ime.js 稍后加载
     multitask: window.WujiMultitask,
     edgeGesture: window.WujiEdgeGesture,
     desktopLayout: window.DesktopLayout,

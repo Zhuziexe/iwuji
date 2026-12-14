@@ -18,6 +18,14 @@
     }
   }
 
+
+  /* 商品图片路径以仓库根为基准（./assets/...），OS 页面在子目录需 resolve */
+  function imgUrl(u) {
+    if (!u) return '';
+    return (window.OpenZhuzi && window.OpenZhuzi.resolve)
+      ? window.OpenZhuzi.resolve(u) : u;
+  }
+
   function esc(s) {
     if (s == null) return '';
     return String(s).replace(/[&<>"']/g, c =>
@@ -53,7 +61,7 @@
     name: '吴际商城',
     icon: './assets/wmall.svg',
     initialRoute: 'home',
-    version: '1.1.4',
+    version: '1.1.5',
     styles: `
  .wmall-page {
    position: absolute;
@@ -63,7 +71,7 @@
    -webkit-overflow-scrolling: touch;
    overscroll-behavior: contain;
    padding: 0 0 34px;
-   padding-top: calc(var(--wj-pad) + var(--statusbar-h));
+    /* 标题栏自带状态栏高度，去掉 padding-top 避免上方空洞 */
    background: var(--wj-bg);
    display: flex;
    flex-direction: column;
@@ -545,11 +553,16 @@
     routes: {
       home: {
         name: 'home',
+        statusBar: { gradient: false },
 
         render() {
           return `
             <div class="wmall-page">
-              <h2 class="wj-title" style="margin-left: 25px;">吴际商城</h2>
+              <div class="wj-titlebar">
+                <div class="wj-titlebar__text">
+                  <h2 class="wj-titlebar__title">吴际商城</h2>
+                </div>
+              </div>
 
               <div class="wmall-loading" id="wjHomeLoading">
                 <div class="wmall-spinner"></div>
@@ -606,7 +619,7 @@
               <div class="wmall-banner" id="wjBanner" data-id="${esc(bannerItems[0]?.id || '')}">
                 ${bannerItems.map((p, i) => `
                   <img class="${i === 0 ? 'is-active' : ''}" data-i="${i}"
-                       src="${esc(p.banner)}" alt="${esc(p.name)}">`).join('')}
+                       src="${esc(imgUrl(p.banner))}" alt="${esc(p.name)}">`).join('')}
                 <div class="wmall-banner__dots">
                   ${bannerItems.map((_, i) => `
                     <span class="wmall-banner__dot ${i === 0 ? 'is-active' : ''}"></span>`).join('')}
@@ -617,7 +630,7 @@
                ${shuffled.map(p => `
  <div class="wmall-card" data-id="${esc(p.id)}">
    <div class="wmall-card__icon">
-     <img src="${esc(p.icon)}" alt="${esc(p.name)}">
+     <img src="${esc(imgUrl(p.icon))}" alt="${esc(p.name)}">
      ${p.badge ? `<span class="wmall-badge${p.badge === '新品' ? ' wmall-badge--new' : ''}">${esc(p.badge)}</span>` : ''}
    </div>
    <div class="wmall-card__body">
@@ -697,7 +710,7 @@
 
           const colors = Array.isArray(product.colors) ? product.colors : [];
           const firstColor = colors[0];
-          const heroImage = firstColor?.image || product.icon;
+          const heroImage = imgUrl(firstColor?.image || product.icon);
           const initialBuyable = colors.length
             ? !!firstColor.buyable
             : product.buyable !== false;
@@ -719,7 +732,7 @@
                       <div class="wmall-chips__list">
                         ${colors.map((c, i) => `
                           <div class="wmall-chip${i === 0 ? ' is-active' : ''}"
-                               data-image="${esc(c.image)}"
+                               data-image="${esc(imgUrl(c.image))}"
                                data-buyable="${c.buyable ? '1' : '0'}"
                                role="button" tabindex="0">
                             <span>${esc(c.text)}</span>
