@@ -10,7 +10,7 @@
     name: 'Yangmei Emulator',
     icon: './assets/yangmei-emulator.svg',
     initialRoute: 'main',
-    version: '1.0.4',
+    version: '1.0.5',
     author: 'Yangmei',
     description: '在电脑里跑一台 iWuji',
     devices: ['pc'],                       // 仅电脑端（zhuzios）

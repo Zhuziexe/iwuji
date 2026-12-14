@@ -13,7 +13,7 @@ WujiTheme.define({
     :host { display: block; }
     .wall {
       position: absolute; inset: 0;
-      background: url('./themes/bamboo/static.png') center center / cover no-repeat;
+      background: url('./themes/bamboo/static.webp') center center / cover no-repeat;
       will-change: transform;
     }
   `,

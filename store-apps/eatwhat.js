@@ -1,6 +1,6 @@
 (() => {
   const BUNDLE = 'com.wujinb.eatwhat';
-  const DATA_URL = './assets/com.wujinb.eatwhat/meals.json';
+  const DATA_URL = '../assets/com.wujinb.eatwhat/meals.json';
   const ICON_URL = './assets/eatwhat.svg';
   const CATS = ['全部', '家常菜', '粤菜', '面食', '早餐', '快餐', '汤锅', '凉菜'];
   const HISTORY_MAX = 20;
@@ -42,7 +42,7 @@
     name: '今天吃什么',
     icon: ICON_URL,
     initialRoute: 'home',
-    version: '1.0.2',
+    version: '1.0.3',
 
     styles: `
       .ew-page {

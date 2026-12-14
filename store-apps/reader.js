@@ -277,7 +277,7 @@
     name: NAME,
     icon: ICON_URL,
     initialRoute: 'home',
-    version: '1.0.3',
+    version: '1.0.4',
     author: AUTHOR,
     description: '牛奶阅读官方正版',
     longdescription: '联网阅读维基文库公有领域图书，搜索书名即可开读。',

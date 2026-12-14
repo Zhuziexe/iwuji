@@ -1048,7 +1048,7 @@
     name: '别别迷宫',
     icon: './assets/biebiemaze.svg',
     initialRoute: 'home',
-    version: '1.0.8',
+    version: '1.0.9',
     author: 'Bieren',
     description: '10 关迷宫大冒险',
     devices: ['iwuji', 'pc'],

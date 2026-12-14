@@ -36,7 +36,7 @@
   const BLOCK_IDS = {
     GRASS: 1, DIRT: 2, STONE: 3, WOOD: 4,
     LEAVES: 5, SAND: 6, GLASS: 7, BRICK: 8,
-    STONE_BRICK: 9, PLANK: 10, SNOW: 11, WUJIGALLERY: 12,
+    STONE_BRICK: 9, PLANK: 10, SNOW: 11, ZHUZIGALLERY: 12,
   };
   const BLOCK_NAMES = {
     1: '草方块', 2: '泥土', 3: '石头', 4: '原木',
@@ -66,7 +66,7 @@
     name: '吴际MC',
     icon: './assets/mc.svg',
     initialRoute: 'main',
-    version: '1.4.9',
+    version: '1.4.10',
     devices: ['iwuji'],
     disablebackgesture: true,  // 3D 游戏：全局禁用侧滑返回
     styles: `
@@ -636,7 +636,7 @@
     sun.position.set(30, 50, 20);
     scene.add(sun);
 
-    const atlasUrl = './assets/com.wujinb.mc/atlas.png';
+    const atlasUrl = '../assets/com.wujinb.mc/atlas.png';
     const blockTexture = new TextureLoader().load(
       atlasUrl,
       (tex) => {

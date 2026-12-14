@@ -1,6 +1,6 @@
 (() => {
   const BUNDLE = 'com.wujinb.doushabao';
-  const KB_URL = './assets/com.wujinb.doushabao/data.txt';
+  const KB_URL = '../assets/com.wujinb.doushabao/data.txt';
 
   /* ================================================================
      TTS 配置
@@ -727,7 +727,7 @@
     name: '豆沙包',
     icon: './assets/doushabao.svg',
     initialRoute: 'home',
-    version: '1.2.4',
+    version: '1.2.5',
     devices: ['iwuji', 'pc'],
 
     /* ★ 生命周期：后台/被杀时停掉 TTS 朗读 */

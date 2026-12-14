@@ -538,7 +538,7 @@
     name: '吴际财富',
     icon: './assets/stock.svg',
     initialRoute: 'home',
-    version: '1.1.8',
+    version: '1.1.9',
 
     foreground() {
       if (listeners.size > 0 && !pollTimer) {

@@ -19,7 +19,7 @@
   'use strict';
 
   const BUNDLE = 'com.wujinb.dafeiyu';
-  const APP_VERSION = '1.0.4';   /* 应用版本：同时用作代码缓存键（?v=） */
+  const APP_VERSION = '1.0.5';   /* 应用版本：同时用作代码缓存键（?v=） */
   /* 资源版本：只在「资源本身变了」时才 +1。
      物理/玩法/UI 改动不该让所有人的 11 张图重下一遍，
      所以它和 APP_VERSION 分开。改图（增删改名/换 CDN 路径）时才动它。 */
@@ -316,7 +316,7 @@
       <div class="dfy-loading-box">
         <div class="dfy-loading-fish">🐟</div>
         <div class="dfy-loading-ring"></div>
-        <div class="dfy-loading-text" id="dfyLoadText">首次启动，正在加载肥鱼...</div>
+        <div class="dfy-loading-text" id="dfyLoadText">正在加载肥鱼...</div>
         <div class="dfy-loading-progress" id="dfyLoadProgress">0%</div>
         <div class="dfy-loading-error" id="dfyLoadError"></div>
         <button class="dfy-loading-retry" id="dfyLoadRetry" type="button">重试</button>
@@ -1734,7 +1734,7 @@
             if (txtEl) {
               txtEl.textContent = isErr
                 ? '资源下载失败，请检查网络后重试'
-                : '首次启动，正在加载肥鱼...';
+                : '正在加载肥鱼...';
             }
           }
 
@@ -1779,8 +1779,10 @@
           attachBanners(root);
           const bestEl = root.querySelector('#dfyHomeBest');
           const startBtn = root.querySelector('#dfyStartBtn');
+          /* ★ 直接用内存 best：结算时已同步更新 best 并异步落盘，
+             不用 readBest 异步回调（它可能读到尚未写入的旧值，覆盖刚刷新的最高分）。 */
           if (bestEl) bestEl.textContent = best.toLocaleString();
-          readBest(v => { if (bestEl) bestEl.textContent = v.toLocaleString(); });
+
           const onClick = () => ctx.push('game');
           if (startBtn) startBtn.addEventListener('click', onClick);
           return () => { if (startBtn) startBtn.removeEventListener('click', onClick); };

@@ -112,7 +112,7 @@
     name: '吴际牛逼生成器',
     icon: './assets/nbcreator.svg',
     initialRoute: 'home',
-    version: '1.0.0',
+    version: '1.0.1',
     author: 'Wuji',
     description: '表情包生成器',
 

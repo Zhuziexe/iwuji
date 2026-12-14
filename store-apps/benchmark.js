@@ -8,7 +8,7 @@
     ram: '4 GB',
     rom: '64 GB',
     os: 'WujiOS',
-    kernel: 'OpenWuji',
+    kernel: 'OpenZhuzi',
   };
 
   function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
@@ -143,7 +143,7 @@
     name: '吴际跑分',
     icon: './assets/benchmark.svg',
     initialRoute: 'main',
-    version: '1.1.1',
+    version: '1.1.2',
 
     styles: `
       .bm-page {

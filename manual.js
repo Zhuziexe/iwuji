@@ -117,7 +117,7 @@ window.WujiManual = (() => {
 
     <div class="wm-footer">
       如需更多帮助，请访问 iWuji 的 GitHub 仓库。
-      <div class="wm-footer__brand">— Powered by OpenWuji —</div>
+      <div class="wm-footer__brand">— Powered by OpenZhuzi —</div>
       <a href="javascript:void(0)" id="wmPrint">打印这份说明书</a>
     </div>
   `;

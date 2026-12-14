@@ -807,7 +807,7 @@
     bundlename: BUNDLE,
     name: 'Claude大冒险',
     icon: './assets/claude-mario.svg',
-    version: '1.0.3',
+    version: '1.0.4',
     author: 'wujinb',
     description: '12 关平台跳跃',
     initialRoute: 'home',

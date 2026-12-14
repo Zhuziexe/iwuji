@@ -2,7 +2,7 @@
 
 [简体中文](./README.md) · **English**
 
-> A zero-dependency, purely front-end **web-based mobile OS (WujiOS)** and **web-based desktop OS (ZhuziOS)**. Just open it in a browser: a realistic phone shell, home screen, Notification & Control Center, themes, file manager, app store, and 40+ mini apps. You can also build and install your own apps with **iWuji Studio**.
+> A zero-dependency, purely front-end **web-based mobile OS (WujiOS)** and **web-based desktop OS (ZhuziOS)**. Just open it in a browser: a realistic phone shell, home screen, Notification & Control Center, themes, file manager, app store, and 40+ mini apps. You can also write and install your own apps (an app is just a JS file).
 
 Written in plain **HTML / CSS / JavaScript** — no build step, no `node_modules`, no framework. Every app is an ordinary `.js` file registered via `WujiApps.register({...})`.
 
@@ -11,7 +11,7 @@ Written in plain **HTML / CSS / JavaScript** — no build step, no `node_modules
 ## Live Demo
 
 - iWuji (web phone / iWuji OS): <https://zhuziexe.github.io/iwuji/>
-- ZhuziOS (web desktop OS): <https://zhuziexe.github.io/iwuji/zhuzios.html>
+- ZhuziOS (web desktop OS): <https://zhuziexe.github.io/iwuji/zhuzios/index.html>
 
 🎈 Just click the links above to try it online.
 
@@ -44,9 +44,8 @@ Then open <http://localhost:8080/> in your browser.
 | --- | --- |
 | `index.html` | **iWuji phone simulator** — the phone shell (frame, side buttons, fullscreen) that loads the OS in an iframe; this is the normal entry point |
 | `wujios.html` | WujiOS core system — do not open directly |
-| `zhuzios.html` | **ZhuziOS desktop simulator** — the normal desktop entry point |
+| `zhuzios/index.html` | **ZhuziOS desktop simulator** — the normal desktop entry point |
 | `phone.html` | Standalone phone page |
-| `studio.html` | **iWuji Studio** — visually write / package your own apps |
 
 
 
@@ -68,9 +67,9 @@ Then open <http://localhost:8080/> in your browser.
 
 
 
-## Build an App with Studio
+## Writing an App
 
-Open `studio.html`, fill in the app info, write your HTML/CSS/JS, then export and install it into the system. An app is essentially a JS file that calls `WujiApps.register()`:
+An app is just a JS file that calls `WujiApps.register()`. Write it by hand:
 
 ```js
 WujiApps.register({
@@ -78,49 +77,36 @@ WujiApps.register({
   name: 'Hello World',
   icon: './assets/app.svg',
   initialRoute: 'main',
-  styles: `.hello { padding: 40px; }`,
-  routes: {
-    main: {
-      name: 'main',
-      render() {
-        return `<div class="hello"><h1>Hello, iWuji!</h1></div>`;
-      }
-    }
-  }
+  routes: { main: { name: 'main', render() { return '<div>Hello!</div>'; } } }
 });
 ```
 
-- Put apps in `store-apps/` and register them in `store/apps.json` with `bundle / name / icon / version / author / description / src`;
-- Icons go in `assets/`, themes in `themes/`.
-
-
+* Put apps in `store-apps/`, register them in `store/apps.json`.
+* Read device info from `OpenZhuzi.config`; test capabilities with `OpenZhuzi.can('capability')` — never `platform === 'pc'`.
 
 ## Directory Layout
 
 ```
 .
-├── index.html            # Phone shell + iframe entry
-├── wujios.html           # WujiOS core system
-├── niubeeos.html         # Alternate OS skin
-├── zhuzios.html
-├── phone.html            # Standalone phone
-├── studio.html           # iWuji Studio
-├── core.js               # App registry + system-level storage
-├── app-loader.js / installer.js / app-storage.js / app-code-store.js
-├── builtin-apps.js       # Built-in app manifest
-├── control-center.js / notification.js / panelsystem.js / overlay.js
-├── theme.js / desktop-layout.js / navigation.js / device-compat.js
-├── fs.js / fs-worker.js / backup.js / file-opener.js / dialog.js / toast.js
-├── manual.js             # User manual
-├── apps/                 # Built-in apps
-├── store-apps/           # Store apps (30+)
-├── store/apps.json       # App store manifest
+├── index.html            # Phone shell + iframe entry (kept at root)
+├── iwuji_neo.html        # iWuji Neo shell (kept at root)
+├── openzhuzi/
+│   └── openzhuzi.js      # Shared runtime: one file exposes window.OpenZhuzi
+├── iwuji/
+│   ├── wujios.html       # WujiOS core system
+│   ├── apps/             # Built-in apps
+│   └── os.css / ime.js / control-center.js / ...
+├── zhuzios/
+│   └── zhuzios/index.html      # ZhuziOS desktop system
+├── store-apps/           # Store apps (36)
+├── store/apps.json       # Store manifest
 ├── assets/               # Icons and images
-├── styles/               # System styles (os.css / tokens.css, etc.)
+├── styles/               # Shared styles
 ├── themes/               # Themes
-├── scripts/              # Helper scripts (daily store stock refresh)
-└── .github/workflows/    # GitHub Actions scheduled tasks
+├── scripts/              # Helper scripts
+└── .github/workflows/    # Scheduled tasks
 ```
+
 
 
 

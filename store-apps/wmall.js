@@ -1,5 +1,5 @@
 (() => {
-  const DATA_URL = './assets/com.wujinb.wmall/products.json';
+  const DATA_URL = '../assets/com.wujinb.wmall/products.json';
   const WMALL_MIRRORS = [
     file => `https://cdn.jsdelivr.net/gh/zhuziexe/iwuji@HEAD/assets/com.wujinb.wmall/${file}`,
     file => `https://gcore.jsdelivr.net/gh/zhuziexe/iwuji@HEAD/assets/com.wujinb.wmall/${file}`,
@@ -53,7 +53,7 @@
     name: '吴际商城',
     icon: './assets/wmall.svg',
     initialRoute: 'home',
-    version: '1.1.3',
+    version: '1.1.4',
     styles: `
  .wmall-page {
    position: absolute;

@@ -9,7 +9,7 @@
     name: '鹈鹕骑自行车',
     icon: './assets/pelican-bike.svg',
     initialRoute: 'main',
-    version: '1.0.0',
+    version: '1.0.1',
     author: 'Zhuzi',
     description: '鹈鹕骑自行车',
     longdescription: '仅电脑端。全屏加载 3D 鹈鹕骑行。',

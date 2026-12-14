@@ -4,7 +4,7 @@
 
 
 
-> 一个零依赖、纯前端的\*\*网页手机操作系统(WujiOS)\*\*和\*\*网页电脑操作系统(ZhuziOS)\*\*。打开浏览器就能玩：拟真手机外壳、桌面、通知与控制中心、主题、文件管理、应用商店，以及 40+ 个小应用。还能用 \*\*iWuji Studio\*\* 自己写应用装进去。
+> 一个零依赖、纯前端的\*\*网页手机操作系统(WujiOS)\*\*和\*\*网页电脑操作系统(ZhuziOS)\*\*。打开浏览器就能玩：拟真手机外壳、桌面、通知与控制中心、主题、文件管理、应用商店，以及 40+ 个小应用。也能自己写应用装进去（应用就是普通 JS 文件）。
 
 原生 **HTML / CSS / JavaScript**，没有构建步骤、没有 `node\_modules`、没有框架。所有应用都是普通的 `.js` 文件，通过 `WujiApps.register({...})` 注册进系统。
 
@@ -13,7 +13,7 @@
 ## 在线体验
 
 * iWuji(网页手机/iWuji操作系统)：[https://zhuziexe.github.io/iwuji/](https://zhuziexe.github.io/iwuji/)
-* ZhuziOS(网页电脑操作系统)：[https://zhuziexe.github.io/iwuji/zhuzios.html](https://zhuziexe.github.io/iwuji/zhuzios.html)
+* ZhuziOS(网页电脑操作系统)：[https://zhuziexe.github.io/iwuji/zhuzios/index.html](https://zhuziexe.github.io/iwuji/zhuzios/index.html)
 
 🎈 直接点击上面的链接就可以在线体验
 
@@ -60,10 +60,9 @@ npx serve .
 |文件|作用|
 |-|-|
 |`index.html`|**iWuji手机模拟器** 手机外壳（边框、侧键、全屏），内部用 iframe 加载 OS，日常使用|
-|`wujios.html`|WujiOS 主系统，不要直接打开|
-|`zhuzios.html`|**ZhuziOS电脑模拟器** 日常使用|
+|`iwuji/wujios.html`|WujiOS 主系统，不要直接打开（由外壳 iframe 加载）|
+|`zhuzios/index.html`|**ZhuziOS电脑模拟器** 日常使用|
 |`phone.html`|独立电话页面|
-|`studio.html`|**iWuji Studio**，可视化编写 / 打包自己的应用|
 
 
 
@@ -87,9 +86,9 @@ npx serve .
   <img src="./assets/chick/bathchick.svg"  width="128" alt="泡澡鸡">
 </p>
 
-## 用 Studio 写一个应用
+## 写一个应用
 
-打开 `studio.html`，填好应用信息、写 HTML/CSS/JS，即可导出并安装到系统里。应用本质上就是一个调用 `WujiApps.register()` 的 JS 文件：
+应用本质上就是一个调用 `WujiApps.register()` 的 JS 文件，手写即可：
 
 ```js
 WujiApps.register({
@@ -111,35 +110,35 @@ WujiApps.register({
 
 * 应用放在 `store-apps/`，在 `store/apps.json` 里登记 `bundle / name / icon / version / author / description / src`；
 * 图标放在 `assets/`，主题在 `themes/`。
-
-
+* 设备信息统一从 `OpenZhuzi.config` 读取，能力判断用 `OpenZhuzi.can('capability')`，不要写 `platform === 'pc'`。
 
 ## 目录结构
 
 ```
 .
-├── index.html            # 手机外壳 + iframe 入口
-├── wujios.html           # WujiOS 主系统
-├── niubeeos.html         # 早期实验性 OS 皮肤（未接入任何入口，独立可玩）
-├── zhuzios.html
-├── phone.html            # 独立电话
-├── studio.html           # iWuji Studio
-├── core.js               # 应用注册表 + 系统级存储
-├── app-loader.js / installer.js / app-storage.js / app-code-store.js
-├── builtin-apps.js       # 内置应用清单
-├── control-center.js / notification.js / panelsystem.js / overlay.js
-├── theme.js / desktop-layout.js / navigation.js / device-compat.js
-├── fs.js / fs-worker.js / backup.js / file-opener.js / dialog.js / toast.js
-├── manual.js             # 说明书
-├── apps/                 # 内置应用
-├── store-apps/           # 商店应用（30+）
+├── index.html            # 手机外壳 + iframe 入口（保留在根目录）
+├── iwuji_neo.html        # iWuji Neo 外壳（保留在根目录）
+├── openzhuzi/
+│   └── openzhuzi.js      # ★ 共享运行时：一个文件提供 window.OpenZhuzi
+├── iwuji/
+│   ├── wujios.html       # WujiOS 主系统
+│   ├── apps/             # 内置应用
+│   ├── os.css            # 手机系统样式
+│   ├── ime.js / ime-data.js
+│   ├── control-center.js / panelsystem.js / desktop-layout.js
+│   ├── wuji-edge-gesture.js / wuji-multitask.js
+│   └── fs-worker.js
+├── zhuzios/
+│   └── zhuzios/index.html      # ZhuziOS 电脑系统
+├── store-apps/           # 商店应用（36）
 ├── store/apps.json       # 应用商店清单
 ├── assets/               # 图标与图片
-├── styles/               # 系统样式（os.css / tokens.css 等）
+├── styles/               # 通用样式（tokens / components / dialog）
 ├── themes/               # 主题
-├── scripts/              # 辅助脚本（每日刷新商城库存）
+├── scripts/              # 辅助脚本
 └── .github/workflows/    # GitHub Actions 定时任务
 ```
+
 
 
 

@@ -1,5 +1,5 @@
 (() => {
-  const BUNDLE = 'com.wujios.note';
+  const BUNDLE = 'com.openzhuzi.note';
 
   /* ========== 数据层 ========== */
   const db = () => AppStorage.for(BUNDLE);
@@ -68,7 +68,7 @@
     name: '备忘录',
     icon: './assets/note.svg',
     initialRoute: 'home',
-    version: '1.1.8',
+    version: '1.1.9',
     /* ★ 生命周期：被杀时释放缓存（后台保留以便快速恢复） */
     onShutdown() {
       notesCache = [];

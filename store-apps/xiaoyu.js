@@ -1074,7 +1074,7 @@
     name: '杨梅小鱼',
     icon: './assets/xiaoyu.svg',
     initialRoute: 'home',
-    version: '1.4.2',
+    version: '1.4.3',
     devices: ['iwuji', 'pc'],
     styles,
     routes: wrappedRoutes,

@@ -11,7 +11,7 @@
     name: '随机图片',
     icon: ICON_URL,
     initialRoute: 'home',
-    version: '1.0.2',
+    version: '1.0.3',
 
     styles: `
       .rp-page {

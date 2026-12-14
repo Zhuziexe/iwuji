@@ -153,7 +153,7 @@
     name: '吴际音乐',
     icon: ICON_URL,
     initialRoute: 'home',
-    version: '1.0.7',
+    version: '1.0.8',
 
     onShutdown() {
       if (activeVideo) {

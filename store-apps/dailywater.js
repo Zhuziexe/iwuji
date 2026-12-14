@@ -50,7 +50,7 @@
     name: '每日喝水',
     icon: './assets/dailywater.svg',
     initialRoute: 'home',
-    version: '1.0.3',
+    version: '1.0.4',
     styles: `
       .dw-page {
         position: absolute;

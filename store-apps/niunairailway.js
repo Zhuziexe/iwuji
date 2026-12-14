@@ -207,7 +207,7 @@
     name: '牛奶铁路',
     icon: './assets/niunairailway.svg',
     initialRoute: 'home',
-    version: '1.0.6',
+    version: '1.0.7',
 
     styles: `
       .rail-page {

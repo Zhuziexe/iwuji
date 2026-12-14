@@ -90,7 +90,7 @@
     name: 'C哩C哩',
     icon: './assets/cilicili.svg',
     initialRoute: 'home',
-    version: '1.0.5',
+    version: '1.0.6',
 
     styles: `
       .bli-page {

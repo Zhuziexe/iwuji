@@ -1,5 +1,5 @@
 (() => {
-  const BUNDLE = 'com.wujios.calendar';
+  const BUNDLE = 'com.openzhuzi.calendar';
   const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
   const pad2 = n => String(n).padStart(2, '0');
 
@@ -8,7 +8,7 @@
     name: '日历',
     icon: './assets/calendar.svg',
     initialRoute: 'home',
-    version: '1.0.2',
+    version: '1.0.3',
 
     styles: `
       .cal-page {

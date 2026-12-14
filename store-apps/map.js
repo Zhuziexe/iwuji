@@ -307,7 +307,7 @@
     name: '牛奶地图',
     icon: './assets/map.svg',
     initialRoute: 'home',
-    version: '1.1.0',
+    version: '1.1.1',
 
     styles: `
       .map-page {

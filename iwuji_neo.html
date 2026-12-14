@@ -6,7 +6,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>iWuji Neo</title>  
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22><text y=%2226%22 font-size=%2226%22>📱</text></svg>" />
-  <script>window.__OPENWUJI_DEVICE_MODEL = 'iWuji Neo';</script>
+  <script>
+    /* 外壳把设备信息交给 iframe 内的 OpenZhuzi（wujios.html 会读取它） */
+    window.__OPENZHUZI_SHELL__ = {
+      devicename: '我的 iWuji Neo',
+      devicetype: 'phone',
+      devicemodel: 'iWuji Neo',
+      deviceram: 4,
+      deviceosname: 'wujios',
+    };
+  </script>
   <style>
     :root {
       --bar-h: 48px;
@@ -546,10 +555,6 @@
     </div>
 
     <div class="tb-menu" id="tbMenu" hidden role="menu">
-      <a class="tb-menu__item" href="./studio.html" target="_blank" rel="noopener" role="menuitem">
-        <span>iWuji Studio</span>
-        <span class="tb-menu__hint">↗</span>
-      </a>
       <a class="tb-menu__item" href="./" role="menuitem">
         <span>iWuji</span>
       </a>
@@ -584,7 +589,7 @@
 
         <div class="screen-area">
           <div class="screen-wrap" id="screen">
-            <iframe id="osFrame" src="wujios.html" title="iWuji" allow="camera; microphone; geolocation; autoplay"></iframe>
+            <iframe id="osFrame" src="./iwuji/wujios.html" title="iWuji" allow="camera; microphone; geolocation; autoplay"></iframe>
           </div>
         </div>
 

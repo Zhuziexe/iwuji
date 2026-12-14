@@ -59,7 +59,7 @@
     name: '吴际诗词',
     icon: './assets/wujipoe.svg',
     initialRoute: 'home',
-    version: '1.0.3',
+    version: '1.0.4',
     devices: ['iwuji', 'pc'],
 
     styles: `
