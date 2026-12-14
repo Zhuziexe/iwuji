@@ -12,13 +12,13 @@
           "id": "blue",
           "text": "牛逼蓝",
           "image": "./assets/com.wujinb.wmall/iwuji_blue.png",
-          "buyable": true
+          "buyable": false
         },
         {
           "id": "white",
           "text": "牛逼白",
           "image": "./assets/com.wujinb.wmall/iwuji_white.png",
-          "buyable": false
+          "buyable": true
         },
         {
           "id": "black",
@@ -61,19 +61,19 @@
           "id": "red",
           "text": "牛逼红",
           "image": "./assets/com.wujinb.wmall/iwuji_neo_red.png",
-          "buyable": true
+          "buyable": false
         },
         {
           "id": "white",
           "text": "牛逼白",
           "image": "./assets/com.wujinb.wmall/iwuji_neo_white.png",
-          "buyable": false
+          "buyable": true
         },
         {
           "id": "purple",
           "text": "牛逼紫",
           "image": "./assets/com.wujinb.wmall/iwuji_neo_purple.png",
-          "buyable": false
+          "buyable": true
         }
       ],
       "specs": [
@@ -156,7 +156,7 @@
       "name": "iWuji Neo钢化膜",
       "shop": "iWuji官方旗舰店",
       "price": 29,
-      "buyable": true
+      "buyable": false
     },
     {
       "id": "nb_baohuke",
