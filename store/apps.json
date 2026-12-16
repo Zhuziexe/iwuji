@@ -390,20 +390,6 @@
       "description": "合成大肥鱼",
       "longdescription": "同级相撞合成升级，合成传说中的究极肥鱼！最高分本地保存。",
       "src": "./store-apps/dafeiyu.js"
-    },
-    {
-      "bundle": "com.niunai.niunainai",
-      "name": "牛奶奶",
-      "icon": "./assets/niunainai.svg",
-      "version": "2.0.0",
-      "author": "Niunai",
-      "description": "牛奶奶AI助手",
-      "longdescription": "本地离线 AI 助手，基于 Transformers.js + Qwen3-0.6B(ONNX q4f16) 在 WebGPU 上运行。模型流式下载到 /system/AppData/com.niunai.niunainai/files/models，退出仅释放内存不删缓存，应用内按钮或卸载应用才清理。",
-      "src": "./store-apps/niunainai.js",
-      "devices": [
-        "iwuji",
-        "pc"
-      ]
     }
   ]
 }

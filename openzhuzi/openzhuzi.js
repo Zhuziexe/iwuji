@@ -3609,6 +3609,17 @@ window.AppData = (() => {
        只删除"确实没有任何安装/注册记录"的目录，绝不动仍在用的应用。 */
     try {
       const known = new Set(list.map(b => String(b || '').trim()).filter(Boolean));
+      /* ★ 孤儿清理要「看所有设备」：同一浏览器同源下 iWuji 与 PC 共享
+         OPFS /system/AppData，当前设备注册表会按 devices 过滤掉另一台设备
+         专用的内置应用（如 devices:['pc'] 的终端/任务管理器），它们不在
+         Store/IDB 里。若 known 只含当前设备清单，反向对账会把另一台设备
+         已安装应用的数据目录误删。这里把全量内置应用清单并入 known。 */
+      try {
+        for (const a of (window.BUILTIN_APPS || [])) {
+          const b = String((a && (a.bundlename || a.bundle)) || '').trim();
+          if (b) known.add(b);
+        }
+      } catch { }
       let rootDir;
       try { rootDir = await getDir([SYSTEM_ROOT, APPDATA_DIR]); } catch { rootDir = null; }
       if (rootDir) {
