@@ -805,6 +805,11 @@
         padding: 14px 11px;
       }
 
+      /* 应用详情页没有 wj-titlebar，顶部自行让开状态栏（配合 statusBar: gradient） */
+      .app-manage-detail-page {
+        padding-top: var(--statusbar-h);
+      }
+
       .app-detail__icon {
         width: 90px;
         height: 90px;
@@ -2164,6 +2169,7 @@
 
       'app-manage-detail': {
         name: 'app-manage-detail',
+        statusBar: { gradient: true },
 
         render(routeCtx) {
           const bundle = routeCtx.data?.bundle;
@@ -2171,7 +2177,7 @@
 
           if (!app) {
             return `
-              <div class="settings-page">
+              <div class="settings-page app-manage-detail-page">
                 <div class="settings-section">
                   <div class="settings-row"><span>应用不存在</span></div>
                 </div>
@@ -2182,7 +2188,7 @@
           const isSystem = !WujiApps.isInstalled(app.bundlename);
 
           return `
-            <div class="settings-page">
+            <div class="settings-page app-manage-detail-page">
               <div class="app-detail">
                 <img class="app-detail__icon"
                      src="${escapeHtml(app.icon || '')}"

@@ -120,9 +120,9 @@ WujiApps.register({
 ├── iwuji_neo.html        # iWuji Neo 外壳（保留在根目录）
 ├── openzhuzi/
 │   └── openzhuzi.js      # ★ 共享运行时：一个文件提供 window.OpenZhuzi
+├── apps/                 # 内置应用（iwuji 与 zhuzios 共用）
 ├── iwuji/
 │   ├── wujios.html       # WujiOS 主系统
-│   ├── apps/             # 内置应用
 │   ├── os.css            # 手机系统样式
 │   ├── ime.js / ime-data.js
 │   ├── control-center.js / panelsystem.js / desktop-layout.js

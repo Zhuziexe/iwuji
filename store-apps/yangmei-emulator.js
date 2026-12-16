@@ -111,7 +111,7 @@
               <div class="emu-device" id="emuDevice">
                 <div class="emu-screen-wrap">
                   <div class="emu-screen" id="emuScreen">
-                    <iframe id="emuFrame" src="wujios.html" title="iWuji Emulator"
+                    <iframe id="emuFrame" src="../iwuji/wujios.html" title="iWuji Emulator"
                       allow="autoplay; camera; microphone; geolocation"></iframe>
                     <div class="emu-notch" aria-hidden="true"></div>
                   </div>

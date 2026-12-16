@@ -92,9 +92,9 @@ WujiApps.register({
 ├── iwuji_neo.html        # iWuji Neo shell (kept at root)
 ├── openzhuzi/
 │   └── openzhuzi.js      # Shared runtime: one file exposes window.OpenZhuzi
+├── apps/                 # Built-in apps (shared by iwuji & zhuzios)
 ├── iwuji/
 │   ├── wujios.html       # WujiOS core system
-│   ├── apps/             # Built-in apps
 │   └── os.css / ime.js / control-center.js / ...
 ├── zhuzios/
 │   └── zhuzios/index.html      # ZhuziOS desktop system

@@ -335,7 +335,7 @@
         <div class="bm-home">
           <div class="bm-home__inner">
             <div class="bm-hero">
-              <img src="./assets/biebiemaze.svg" alt="">
+              <img src="../assets/biebiemaze.svg" alt="">
               <h1>别别迷宫</h1>
             </div>
             <div class="bm-sub">10 关迷宫大冒险 · 第 1 关超简单，第 10 关很难</div>
@@ -1048,7 +1048,7 @@
     name: '别别迷宫',
     icon: './assets/biebiemaze.svg',
     initialRoute: 'home',
-    version: '1.0.9',
+    version: '1.1.0',
     author: 'Bieren',
     description: '10 关迷宫大冒险',
     devices: ['iwuji', 'pc'],

@@ -7635,21 +7635,21 @@ window.WujiTheme = (() => {
 
 /* ===== merged: builtin-apps.js ===== */
 const BUILTIN_APPS = [
-    { bundlename: 'com.openzhuzi.phone', name: '电话', icon: './assets/phone.svg', src: 'iwuji/apps/phone.js', version: '2.3.5', devices: ['iwuji','pc'] },
-    { bundlename: 'com.openzhuzi.weather', name: '天气', icon: './assets/weather.svg', src: 'iwuji/apps/weather.js', version: '1.1.6' },
-    { bundlename: 'com.openzhuzi.camera', name: '相机', icon: './assets/camera.svg', src: 'iwuji/apps/camera.js', version: '1.5.1' },
-    { bundlename: 'com.openzhuzi.clock', name: '时钟', icon: './assets/clock.svg', src: 'iwuji/apps/clock.js', version: '1.1.5' },
-    { bundlename: 'com.openzhuzi.settings', name: '设置', icon: './assets/settings.svg', src: 'iwuji/apps/settings.js', version: '1.2.4' },
-    { bundlename: 'com.openzhuzi.photos', name: '图库', icon: './assets/photos.svg', src: 'iwuji/apps/photos.js', version: '1.4.4' },
-    { bundlename: 'com.openzhuzi.recorder', name: '录音机', icon: './assets/recorder.svg', src: 'iwuji/apps/recorder.js', version: '1.1.1' },
-    { bundlename: 'com.openzhuzi.zhuzigallery', name: '应用市场', icon: './assets/zhuzigallery.svg', src: 'iwuji/apps/zhuzigallery.js', version: '1.0.8' },
-    { bundlename: 'com.openzhuzi.calculator', name: '计算器', icon: './assets/calculator.svg', src: 'iwuji/apps/calculator.js', version: '1.0.2' },
-    { bundlename: 'com.openzhuzi.themes', name: '主题', icon: './assets/themes.svg', src: 'iwuji/apps/themes.js', version: '1.0.2' },
-    { bundlename: 'com.openzhuzi.taskmgr', name: '任务管理器', icon: './assets/taskmgr.svg', src: 'iwuji/apps/taskmgr.js', version: '1.0.1', devices: ['pc'] },
-    { bundlename: 'com.openzhuzi.files', name: '文件管理', icon: './assets/files.svg', src: 'iwuji/apps/files.js', version: '1.5.2' },
+    { bundlename: 'com.openzhuzi.phone', name: '电话', icon: './assets/phone.svg', src: 'apps/phone.js', version: '2.3.5', devices: ['iwuji','pc'] },
+    { bundlename: 'com.openzhuzi.weather', name: '天气', icon: './assets/weather.svg', src: 'apps/weather.js', version: '1.1.6' },
+    { bundlename: 'com.openzhuzi.camera', name: '相机', icon: './assets/camera.svg', src: 'apps/camera.js', version: '1.5.1' },
+    { bundlename: 'com.openzhuzi.clock', name: '时钟', icon: './assets/clock.svg', src: 'apps/clock.js', version: '1.1.5' },
+    { bundlename: 'com.openzhuzi.settings', name: '设置', icon: './assets/settings.svg', src: 'apps/settings.js', version: '1.2.4' },
+    { bundlename: 'com.openzhuzi.photos', name: '图库', icon: './assets/photos.svg', src: 'apps/photos.js', version: '1.4.4' },
+    { bundlename: 'com.openzhuzi.recorder', name: '录音机', icon: './assets/recorder.svg', src: 'apps/recorder.js', version: '1.1.1' },
+    { bundlename: 'com.openzhuzi.zhuzigallery', name: '应用市场', icon: './assets/zhuzigallery.svg', src: 'apps/zhuzigallery.js', version: '1.0.8' },
+    { bundlename: 'com.openzhuzi.calculator', name: '计算器', icon: './assets/calculator.svg', src: 'apps/calculator.js', version: '1.0.2' },
+    { bundlename: 'com.openzhuzi.themes', name: '主题', icon: './assets/themes.svg', src: 'apps/themes.js', version: '1.0.2' },
+    { bundlename: 'com.openzhuzi.taskmgr', name: '任务管理器', icon: './assets/taskmgr.svg', src: 'apps/taskmgr.js', version: '1.0.1', devices: ['pc'] },
+    { bundlename: 'com.openzhuzi.files', name: '文件管理', icon: './assets/files.svg', src: 'apps/files.js', version: '1.5.2' },
     {
         bundlename: 'com.openzhuzi.filepreview', name: '文件预览', icon: './assets/filepreview.svg',
-        src: 'iwuji/apps/filepreview.js', version: '1.1.1', hidden: true,
+        src: 'apps/filepreview.js', version: '1.1.1', hidden: true,
         fileTypes: [
             { ext: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg', 'ico', 'avif', 'heic'], role: 'viewer' },
             { ext: ['mp4', 'webm', 'mov', 'm4v', 'mkv', 'avi', 'ogv'], role: 'viewer' },
@@ -7663,7 +7663,7 @@ const BUILTIN_APPS = [
             },
         ],
     },
-    { bundlename: 'com.openzhuzi.terminal', name: '终端', icon: './assets/terminal.svg', src: 'iwuji/apps/terminal.js', version: '1.0.1', devices: ['pc'] }
+    { bundlename: 'com.openzhuzi.terminal', name: '终端', icon: './assets/terminal.svg', src: 'apps/terminal.js', version: '1.0.1', devices: ['pc'] }
 ];
 
 const PRELOAD_SCRIPTS = [];

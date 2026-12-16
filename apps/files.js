@@ -614,8 +614,13 @@
             const out = [{ label: '根目录', path: [] }];
             if (curPath.length === 0) return out;
             curPath.forEach((seg, i) => {
+              /* 只有第 0 段是卷(files/system)才翻译；子目录里真实叫 files/system
+                 的文件夹必须保留原名，不能被当成卷翻译掉 */
+              const label = i === 0
+                ? (seg === 'files' ? '用户' : (seg === 'system' ? '系统' : seg))
+                : seg;
               out.push({
-                label: seg === 'files' ? '用户' : (seg === 'system' ? '系统' : seg),
+                label,
                 path: curPath.slice(0, i + 1),
               });
             });
