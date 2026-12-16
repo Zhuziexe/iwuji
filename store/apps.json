@@ -1,6 +1,6 @@
 {
-  "version": 35,
-  "updatedAt": "2026-12-14",
+  "version": 36,
+  "updatedAt": "2026-12-16",
   "apps": [
     {
       "bundle": "com.openzhuzi.calendar",
@@ -390,6 +390,20 @@
       "description": "合成大肥鱼",
       "longdescription": "同级相撞合成升级，合成传说中的究极肥鱼！最高分本地保存。",
       "src": "./store-apps/dafeiyu.js"
+    },
+    {
+      "bundle": "com.pineapple.dapai",
+      "name": "菠萝打牌",
+      "icon": "./assets/pineapple-dapai.svg",
+      "version": "1.0.6",
+      "author": "Pineapple",
+      "description": "竖屏扑克对战，本地 AI 陪练",
+      "longdescription": "菠萝打牌：2/3 人对战，简单/中等/困难 AI。支持单个、对子、三张、三带一、三带二、顺子、三连对、飞机、炸弹、王炸，困难 AI 会偷看你的手牌。",
+      "src": "./store-apps/pineapple-dapai.js",
+      "devices": [
+        "iwuji",
+        "pc"
+      ]
     }
   ]
 }
