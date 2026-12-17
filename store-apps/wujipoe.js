@@ -25,7 +25,7 @@
   }
 
   function toast(msg) {
-    try { window.WujiToast && window.WujiToast.show(msg); } catch { }
+    try { window.ZhuziToast && window.ZhuziToast.show(msg); } catch { }
   }
 
   // 按内容数组渲染为横排版，每句一个段落
@@ -54,7 +54,7 @@
   }
 
   /* ============ 应用注册 ============ */
-  WujiApps.registerInstalled({
+  ZhuziApps.registerInstalled({
     bundlename: BUNDLE,
     name: '吴际诗词',
     icon: './assets/wujipoe.svg',

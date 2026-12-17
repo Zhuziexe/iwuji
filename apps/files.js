@@ -159,23 +159,23 @@
     return '';
   }
 
-  /* ---------- WujiDialog 封装 ---------- */
+  /* ---------- ZhuziDialog 封装 ---------- */
   async function showAlert(title, content) {
-    if (!window.WujiDialog) {
+    if (!window.ZhuziDialog) {
       window.alert((title ? title + '\n\n' : '') + (content || ''));
       return;
     }
-    await window.WujiDialog.show({
+    await window.ZhuziDialog.show({
       bundlename: BUNDLE, title, content,
       buttons: [{ value: '确定', primary: true }],
     });
   }
 
   async function showConfirm(title, content, okValue = '确定', danger = false) {
-    if (!window.WujiDialog) {
+    if (!window.ZhuziDialog) {
       return window.confirm((title ? title + '\n\n' : '') + (content || ''));
     }
-    const res = await window.WujiDialog.show({
+    const res = await window.ZhuziDialog.show({
       bundlename: BUNDLE, title, content,
       buttons: [
         { value: '取消' },
@@ -189,11 +189,11 @@
   }
 
   async function showPrompt(title, defaultValue, okValue = '确定', placeholder = '') {
-    if (!window.WujiDialog) {
+    if (!window.ZhuziDialog) {
       const v = window.prompt(title, defaultValue);
       return v == null ? null : String(v).trim();
     }
-    const res = await window.WujiDialog.show({
+    const res = await window.ZhuziDialog.show({
       bundlename: BUNDLE, title,
       input: {
         value: defaultValue == null ? '' : String(defaultValue),
@@ -209,7 +209,7 @@
   }
 
   /* ---------- 注册应用 ---------- */
-  WujiApps.register({
+  ZhuziApps.register({
     bundlename: BUNDLE,
     name: '文件管理',
     icon: '../assets/files.svg',
@@ -450,7 +450,7 @@
 
     routes: {
       /* 橙子分享：应用级 route */
-      share: window.WujiShare?.route,
+      share: window.ZhuziShare?.route,
 
       home: {
         name: 'home',
@@ -488,7 +488,7 @@
         },
 
         mount(root, ctx) {
-          if (!window.WujiFileSystem || !window.WujiFileSystem.supported) {
+          if (!window.ZhuziFileSystem || !window.ZhuziFileSystem.supported) {
             root.innerHTML = `<div class="fm-page"><div class="fm-empty">
               当前浏览器不支持文件系统<br>
               请使用较新的 Chrome / Edge / Safari
@@ -663,7 +663,7 @@
               ? `没有应用能打开「${file.name}」\n可以下载支持 .${ext} 的应用`
               : `没有应用能打开「${file.name}」`;
 
-            const res = await WujiDialog.show({
+            const res = await ZhuziDialog.show({
               bundlename: BUNDLE,
               title: '无可用打开方式',
               content: hint,
@@ -674,8 +674,8 @@
             });
 
             if (res === '去应用市场') {
-              if (window.WujiAppLauncher) {
-                WujiAppLauncher.open('com.openzhuzi.zhuzigallery');
+              if (window.ZhuziAppLauncher) {
+                ZhuziAppLauncher.open('com.openzhuzi.zhuzigallery');
               }
             }
           }
@@ -716,7 +716,7 @@
               }
             } else {
               try {
-                items = await WujiFileSystem.list(relPath());
+                items = await ZhuziFileSystem.list(relPath());
               } catch (e) {
                 listEl.innerHTML = '<div class="fm-empty">读取失败</div>';
                 console.error(e);
@@ -738,7 +738,7 @@
             const ro = isReadOnly();
             listEl.innerHTML = items.map(it => {
               const isDir = it.kind === 'dir';
-              const icon = isDir ? dirIcon(it.name) : iconFor(WujiFileSystem.kindOf(it.name));
+              const icon = isDir ? dirIcon(it.name) : iconFor(ZhuziFileSystem.kindOf(it.name));
               const meta = isDir ? '' : fmtSize(it.size);
               /* 系统分区：只保留「更多」里可查看的项，行内不显示写操作。
                  属性按钮（圆圈 i）无论是否只读都显示——它只是查看。 */
@@ -783,11 +783,11 @@
 
             /* ★ 统一用「卷外绝对路径」交给打开方式解析：
                ['files', ...] 或 ['system', ...]。
-               WujiFileSystem 内部会规范化，只读应用（role:viewer）也能读系统文件。
+               ZhuziFileSystem 内部会规范化，只读应用（role:viewer）也能读系统文件。
                系统分区不提供任何写入口，仅受支持的应用只读打开。 */
             const file = { path: info.full, name: info.name, readOnly: isSystem() };
-            if (window.WujiFileOpener) {
-              WujiFileOpener.open(file).catch(e => console.error('[files] open failed', e));
+            if (window.ZhuziFileOpener) {
+              ZhuziFileOpener.open(file).catch(e => console.error('[files] open failed', e));
             } else {
               showNoHandler(file);
             }
@@ -795,33 +795,33 @@
 
           async function doShare(info) {
             if (isReadOnly()) { await denyWrite(); return; }
-            if (info.isDir) { try { WujiToast?.show?.('请选择文件'); } catch {} return; }
+            if (info.isDir) { try { ZhuziToast?.show?.('请选择文件'); } catch {} return; }
             try {
-              const file = await WujiFileSystem.read(relPath().concat(info.name));
+              const file = await ZhuziFileSystem.read(relPath().concat(info.name));
               if (!file) return;
-              WujiShare?.open([file], ctx);
+              ZhuziShare?.open([file], ctx);
             } catch (err) {
               console.error('[files share]', err);
-              try { WujiToast?.show?.('读取文件失败'); } catch {}
+              try { ZhuziToast?.show?.('读取文件失败'); } catch {}
             }
           }
 
           function doCopy(info) {
             if (isReadOnly()) { denyWrite(); return; }
-            /* 存「卷内相对路径」（去掉 files 前缀），与 WujiFileSystem 的接口一致 */
+            /* 存「卷内相对路径」（去掉 files 前缀），与 ZhuziFileSystem 的接口一致 */
             copiedEntry = {
               path: relPath().concat(info.name),
               name: info.name, kind: info.kind, isDir: info.isDir,
             };
             pasteBtn.disabled = false;
-            try { WujiToast?.show?.(`已复制「${info.name}」`); } catch {}
+            try { ZhuziToast?.show?.(`已复制「${info.name}」`); } catch {}
           }
 
           async function doRename(info) {
             if (isReadOnly()) { await denyWrite(); return; }
             const nn = await showPrompt('重命名', info.name, '确定', '输入新名称');
             if (nn == null || !nn || nn === info.name) return;
-            try { await WujiFileSystem.rename(relPath().concat(info.name), nn); }
+            try { await ZhuziFileSystem.rename(relPath().concat(info.name), nn); }
             catch (err) { await showAlert('重命名失败', err && err.message ? err.message : String(err)); }
             render();
           }
@@ -835,7 +835,7 @@
               info.isDir ? '删除文件夹' : '删除文件', tip, '删除', true
             );
             if (!ok) return;
-            try { await WujiFileSystem.remove(relPath().concat(info.name)); }
+            try { await ZhuziFileSystem.remove(relPath().concat(info.name)); }
             catch (err) { await showAlert('删除失败', err && err.message ? err.message : String(err)); }
             render();
           }
@@ -917,7 +917,7 @@
             const uploadable = files.filter(f => f.size <= MAX_FILE_SIZE);
             if (!uploadable.length) return;
 
-            const est = await WujiFileSystem.estimate();
+            const est = await ZhuziFileSystem.estimate();
             const totalSize = uploadable.reduce((s, f) => s + f.size, 0);
             if (est && est.quota) {
               const free = est.quota - (est.usage || 0);
@@ -935,7 +935,7 @@
             const failures = [];
             for (const f of uploadable) {
               try {
-                await WujiFileSystem.add(relPath(), f);
+                await ZhuziFileSystem.add(relPath(), f);
               } catch (e) {
                 console.error('[fs] upload failed', f.name, e);
                 failures.push({ name: f.name, error: e });
@@ -959,7 +959,7 @@
             );
             if (!name) return;
             try {
-              await WujiFileSystem.mkdir(relPath(), name);
+              await ZhuziFileSystem.mkdir(relPath(), name);
             } catch (e) {
               await showAlert('创建失败', e && e.message ? e.message : String(e));
             }
@@ -973,30 +973,30 @@
             const src = copiedEntry.path;
             const destParent = relPath();
             if (src.length && destParent.join('/') === src.slice(0, -1).join('/')) {
-              try { WujiToast?.show?.('不能粘贴到原位置'); } catch {}
+              try { ZhuziToast?.show?.('不能粘贴到原位置'); } catch {}
               return;
             }
             pasteBtn.disabled = true;
             try {
               if (!copiedEntry.isDir) {
-                const file = await WujiFileSystem.read(src);
-                await WujiFileSystem.add(destParent, file, { name: copiedEntry.name });
+                const file = await ZhuziFileSystem.read(src);
+                await ZhuziFileSystem.add(destParent, file, { name: copiedEntry.name });
               } else {
-                const all = await WujiFileSystem.walkAll(src);
-                const rootName = await WujiFileSystem.mkdir(destParent, copiedEntry.name);
+                const all = await ZhuziFileSystem.walkAll(src);
+                const rootName = await ZhuziFileSystem.mkdir(destParent, copiedEntry.name);
                 const base = [...destParent, rootName];
                 for (const entry of all) {
                   const r = entry.path;   // 已相对 src
                   if (!r.length) continue;
                   if (entry.kind === 'dir') {
-                    try { await WujiFileSystem.mkdir([...base, ...r]); } catch {}
+                    try { await ZhuziFileSystem.mkdir([...base, ...r]); } catch {}
                   } else {
-                    const file = await WujiFileSystem.read([...src, ...r]);
-                    await WujiFileSystem.add([...base, ...r.slice(0, -1)], file, { name: r[r.length - 1] });
+                    const file = await ZhuziFileSystem.read([...src, ...r]);
+                    await ZhuziFileSystem.add([...base, ...r.slice(0, -1)], file, { name: r[r.length - 1] });
                   }
                 }
               }
-              try { WujiToast?.show?.('粘贴完成'); } catch {}
+              try { ZhuziToast?.show?.('粘贴完成'); } catch {}
             } catch (err) {
               console.error('[files paste]', err);
               await showAlert('粘贴失败', err && err.message ? err.message : String(err));
@@ -1077,7 +1077,7 @@
                 /* 文件夹：递归累加文件大小，取最近修改时间 */
                 const all = path[0] === 'system'
                   ? (window.AppData ? await window.AppData.systemDir(path.slice(1)).walkAll() : [])
-                  : await WujiFileSystem.walkAll(path);
+                  : await ZhuziFileSystem.walkAll(path);
                 const files = all.filter(e => e.kind === 'file');
                 size = files.reduce((s, e) => s + (Number(e.size) || 0), 0);
                 mtime = all.reduce((m, e) => Math.max(m, Number(e.mtime) || 0), 0) || null;
@@ -1086,7 +1086,7 @@
                 const parent = path.slice(0, -1);
                 let f = null;
                 try {
-                  f = await WujiFileSystem.readAny(path);
+                  f = await ZhuziFileSystem.readAny(path);
                 } catch (e) {
                   console.warn('[files] props readAny failed', path, e);
                 }
@@ -1098,7 +1098,7 @@
                   try {
                     const list = path[0] === 'system'
                       ? await window.AppData.systemDir(parent.slice(1)).list()
-                      : await WujiFileSystem.list(parent);
+                      : await ZhuziFileSystem.list(parent);
                     const hit = list.find(x => x.name === name && x.kind === 'file');
                     if (hit) { size = Number(hit.size); mtime = Number(hit.mtime) || null; }
                   } catch (e) {
@@ -1123,7 +1123,7 @@
                 try {
                   const all = path[0] === 'system'
                     ? (window.AppData ? await window.AppData.systemDir(path.slice(1)).walkAll() : [])
-                    : await WujiFileSystem.walkAll(path);
+                    : await ZhuziFileSystem.walkAll(path);
                   count = all.length;
                 } catch (e) { }
                 if (count) sizeText += `（共 ${count} 项）`;

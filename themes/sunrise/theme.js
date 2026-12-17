@@ -1,4 +1,4 @@
-WujiTheme.define({
+ZhuziTheme.define({
   id: 'sunrise',
   name: '日出',
   version: '1.0.0',

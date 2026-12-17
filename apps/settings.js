@@ -194,15 +194,15 @@
     if (!el) return () => { };
 
     function readState() {
-      if (window.WujiControlCenter && typeof WujiControlCenter.getToggle === 'function') {
-        return WujiControlCenter.getToggle(key);
+      if (window.ZhuziControlCenter && typeof ZhuziControlCenter.getToggle === 'function') {
+        return ZhuziControlCenter.getToggle(key);
       }
       return !!Store.get('wujios.' + key, false);
     }
 
     function writeState(v) {
-      if (window.WujiControlCenter && typeof WujiControlCenter.setToggle === 'function') {
-        WujiControlCenter.setToggle(key, v);
+      if (window.ZhuziControlCenter && typeof ZhuziControlCenter.setToggle === 'function') {
+        ZhuziControlCenter.setToggle(key, v);
         return;
       }
       Store.set('wujios.' + key, v);
@@ -344,13 +344,13 @@
      - 尺寸：device 元素 = 真实设备像素，内部 layout() 按真实宽度算 px，
        外层再 scale(contain) 缩进预览框 → 预览与实际逐像素一致 */
   function renderClockPreview(host) {
-    if (!host || !window.WujiLockClock) return;
-    const wallHTML = WujiLockClock.wallpaperPreviewHTML?.() || '';
+    if (!host || !window.ZhuziLockClock) return;
+    const wallHTML = ZhuziLockClock.wallpaperPreviewHTML?.() || '';
     host.innerHTML = `
       <div class="lkc-preview-device">
         <div class="lkc-preview-wall">${wallHTML}</div>
         <div class="lkc-preview-clock">
-          <div class="lkc-lock-content">${WujiLockClock.previewHTML(WujiLockClock.get())}</div>
+          <div class="lkc-lock-content">${ZhuziLockClock.previewHTML(ZhuziLockClock.get())}</div>
         </div>
       </div>
     `;
@@ -369,13 +369,13 @@
     /* 在真实设备尺寸下执行与锁屏相同的布局计算 */
     const root = host.querySelector('.lkc-root');
     if (root) {
-      WujiLockClock.layout(root, WujiLockClock.get());
+      ZhuziLockClock.layout(root, ZhuziLockClock.get());
     }
 
     /* auto 模式：异步取壁纸色后覆盖（只改 color，无阴影无边框） */
-    const cfg = WujiLockClock.get();
+    const cfg = ZhuziLockClock.get();
     if (cfg.color === 'auto') {
-      WujiLockClock.resolveColor(cfg).then(c => {
+      ZhuziLockClock.resolveColor(cfg).then(c => {
         const r2 = host.querySelector('.lkc-root');
         if (!r2) return;
         r2.style.color = c.color;
@@ -388,7 +388,7 @@
     }
   }
 
-  WujiApps.register({
+  ZhuziApps.register({
     bundlename: 'com.openzhuzi.settings',
     name: '设置',
     icon: '../assets/settings.svg',
@@ -1334,8 +1334,8 @@
             if (elapsedSinceDone >= 5000) {
               setPercent(100);
               try {
-                if (exportData && window.WujiBackup) {
-                  WujiBackup.downloadJson(exportData);
+                if (exportData && window.ZhuziBackup) {
+                  ZhuziBackup.downloadJson(exportData);
                 }
               } catch (e) {
                 console.error('[settings/backup] download failed', e);
@@ -1354,8 +1354,8 @@
 
           (async () => {
             try {
-              if (!window.WujiBackup) throw new Error('备份模块未加载');
-              const data = await WujiBackup.exportAll();
+              if (!window.ZhuziBackup) throw new Error('备份模块未加载');
+              const data = await ZhuziBackup.exportAll();
               if (!root.isConnected) return;
 
               exportData = data;
@@ -1375,13 +1375,13 @@
               percentEl.style.color = '#ff6b6b';
 
               setTimeout(() => {
-                if (root.isConnected) WujiOverlay.close();
+                if (root.isConnected) ZhuziOverlay.close();
               }, 2500);
             }
           })();
 
           okBtn.addEventListener('click', () => {
-            WujiOverlay.close();
+            ZhuziOverlay.close();
           });
 
           this._cleanup = () => {
@@ -1551,7 +1551,7 @@
 
               <div class="settings-about-card">
                 <div class="settings-about-card__title">${OS_NAME()}</div>
-                <div class="settings-about-card__version">2.0.110</div>
+                <div class="settings-about-card__version">2.0.121</div>
                 <div class="settings-about-card__btn" id="checkUpdateBtn">检查更新</div>
               </div>
 
@@ -1566,7 +1566,7 @@
                 </div>
                 <div class="settings-row settings-row--tap" id="aboutVersionRow">
                   <span>${OS_NAME()}版本</span>
-                  <span class="settings-row__value">2.0.110</span>
+                  <span class="settings-row__value">2.0.121</span>
                 </div>
                 <div class="settings-row">
                   <span>OpenZhuzi版本</span>
@@ -1621,7 +1621,7 @@
           if (versionEl) {
             versionEl.addEventListener('click', () => {
               if (Store.get('devMode.enabled', false)) {
-                WujiToast.show('已经处于开发者模式');
+                ZhuziToast.show('已经处于开发者模式');
                 return;
               }
 
@@ -1633,7 +1633,7 @@
                 tapCount = 0;
                 clearTimeout(tapTimer);
                 Store.set('devMode.enabled', true);
-                WujiToast.show('开发者模式已开启', 2500);
+                ZhuziToast.show('开发者模式已开启', 2500);
                 if (navigator.vibrate) {
                   try { navigator.vibrate([20, 40, 20]); } catch { }
                 }
@@ -1704,7 +1704,7 @@
 
         render() {
           let num = '';
-          try { num = window.WujiShare?.getNumber?.() || ''; } catch { }
+          try { num = window.ZhuziShare?.getNumber?.() || ''; } catch { }
           return `
             <div class="settings-page">
               <div class="wj-titlebar">
@@ -1740,7 +1740,7 @@
             const numEl = root.querySelector('#orangeNum');
             if (!numEl) return false;
             let num = '';
-            try { num = window.WujiShare?.getNumber?.() || ''; } catch { }
+            try { num = window.ZhuziShare?.getNumber?.() || ''; } catch { }
             if (num) { numEl.textContent = num; return true; }
             return false;
           };
@@ -1889,7 +1889,7 @@
           }
 
           async function measureUserData() {
-            const fs = window.WujiFileSystem;
+            const fs = window.ZhuziFileSystem;
             if (!fs || !fs.supported) return 0;
             let bytes = 0;
             try {
@@ -1939,7 +1939,7 @@
             }
 
             try {
-              const rows = await WujiAppCode.list();
+              const rows = await ZhuziAppCode.list();
               for (const r of rows) {
                 if (r && r.code) {
                   try { dataBytes += new Blob([r.code]).size; } catch { }
@@ -2054,7 +2054,7 @@
           async function requestPersist() {
             if (inIframe || persistBusy || persistOn) return;
             if (!navigator.storage || !navigator.storage.persist) {
-              try { WujiToast?.show?.('当前浏览器不支持持久化存储'); } catch { }
+              try { ZhuziToast?.show?.('当前浏览器不支持持久化存储'); } catch { }
               return;
             }
 
@@ -2067,19 +2067,19 @@
               if (ok) {
                 setPersistUI(true, '已开启');
                 if (persistHint) persistHint.textContent = '已开启：浏览器不会自动清理本站数据';
-                try { WujiToast?.show?.('已开启持久化存储'); } catch { }
+                try { ZhuziToast?.show?.('已开启持久化存储'); } catch { }
               } else {
                 /* ★ 被拒也不隐藏卡片：保留入口，用户稍后还能再试。
                    （隐藏的话这块就永久消失了，重进设置页也回不来） */
                 setPersistUI(false, '未开启');
                 if (persistHint) persistHint.textContent = '浏览器未授予，可以稍后再试';
-                try { WujiToast?.show?.('浏览器未授予，可稍后重试'); } catch { }
+                try { ZhuziToast?.show?.('浏览器未授予，可稍后重试'); } catch { }
               }
             } catch (e) {
               console.warn('[storage] persist failed', e);
               setPersistUI(false, '未开启');
               if (persistHint) persistHint.textContent = '申请失败，可以稍后再试';
-              try { WujiToast?.show?.('申请失败，可稍后重试'); } catch { }
+              try { ZhuziToast?.show?.('申请失败，可稍后重试'); } catch { }
             } finally {
               persistBusy = false;
             }
@@ -2122,7 +2122,7 @@
           const listEl = root.querySelector('#appManageList');
 
           function renderList() {
-            const apps = WujiApps.all().slice().sort((a, b) => {
+            const apps = ZhuziApps.all().slice().sort((a, b) => {
               const an = a.name || a.bundlename;
               const bn = b.name || b.bundlename;
               return an.localeCompare(bn, 'zh-Hans-CN');
@@ -2149,7 +2149,7 @@
             listEl.querySelectorAll('.app-item').forEach(el => {
               el.addEventListener('click', () => {
                 const bundle = el.dataset.bundle;
-                if (!WujiApps.get(bundle)) return;
+                if (!ZhuziApps.get(bundle)) return;
                 ctx.push('app-manage-detail', { bundle });
               });
             });
@@ -2173,7 +2173,7 @@
 
         render(routeCtx) {
           const bundle = routeCtx.data?.bundle;
-          const app = bundle ? WujiApps.get(bundle) : null;
+          const app = bundle ? ZhuziApps.get(bundle) : null;
 
           if (!app) {
             return `
@@ -2185,7 +2185,7 @@
             `;
           }
 
-          const isSystem = !WujiApps.isInstalled(app.bundlename);
+          const isSystem = !ZhuziApps.isInstalled(app.bundlename);
 
           return `
             <div class="settings-page app-manage-detail-page">
@@ -2239,10 +2239,10 @@
             btn.addEventListener('click', async () => {
               if (busy) return;
 
-              const app = WujiApps.get(bundle);
+              const app = ZhuziApps.get(bundle);
               if (!app) return;
 
-              const res = await WujiDialog.show({
+              const res = await ZhuziDialog.show({
                 bundlename: '',
                 icon: app.icon || '',
                 title: `卸载“${app.name || bundle}”`,
@@ -2260,7 +2260,7 @@
               btn.disabled = true;
 
               try {
-                await WujiAppInstaller.uninstall(bundle);
+                await ZhuziAppInstaller.uninstall(bundle);
                 ctx.pop();
               } catch (err) {
                 console.error('[settings] 卸载失败', err);
@@ -2294,7 +2294,7 @@
               let codeBytes = 0;
               if (codeEl) {
                 try {
-                  const rec = await WujiAppCode.get(bundle);
+                  const rec = await ZhuziAppCode.get(bundle);
                   if (rec && rec.code) {
                     codeBytes = new Blob([rec.code]).size;
                   }
@@ -2385,9 +2385,9 @@
         statusBar: { gradient: false },
 
         render() {
-          const vol = (window.WujiControlCenter?.getVolume?.())
+          const vol = (window.ZhuziControlCenter?.getVolume?.())
             ?? Store.get('wujios.volume', 60);
-          const mute = (window.WujiControlCenter?.getToggle?.('soundmode'))
+          const mute = (window.ZhuziControlCenter?.getToggle?.('soundmode'))
             ?? !!Store.get('wujios.soundmode', false);
           const playBoot = Store.get('wujios.playbootsound', true) !== false;
 
@@ -2443,11 +2443,11 @@
             fillSel: '#sVolumeFill',
             labelSel: '#sVolumeLabel',
             knobSel: '#sVolumeKnob',
-            initial: window.WujiControlCenter?.getVolume?.()
+            initial: window.ZhuziControlCenter?.getVolume?.()
               ?? Store.get('wujios.volume', 60),
             eventName: 'wuji:cc-volume-change',
             onChange: v => {
-              try { WujiControlCenter?.setVolume?.(v); }
+              try { ZhuziControlCenter?.setVolume?.(v); }
               catch { Store.set('wujios.volume', v); }
             },
           });
@@ -2469,7 +2469,7 @@
               if (!btn || btn.classList.contains('is-active')) return;
 
               const mute = btn.dataset.mode === 'mute';
-              try { WujiControlCenter?.setToggle?.('soundmode', mute); }
+              try { ZhuziControlCenter?.setToggle?.('soundmode', mute); }
               catch { Store.set('wujios.soundmode', mute); }
 
               syncButtons(mute);
@@ -2509,7 +2509,7 @@
         statusBar: { gradient: false },
 
         render() {
-          const b = (window.WujiControlCenter?.getBrightness?.())
+          const b = (window.ZhuziControlCenter?.getBrightness?.())
             ?? Store.get('wujios.brightness', 80);
           return `
             <div class="settings-page">
@@ -2541,11 +2541,11 @@
             fillSel: '#sBrightFill',
             labelSel: '#sBrightLabel',
             knobSel: '#sBrightKnob',
-            initial: window.WujiControlCenter?.getBrightness?.()
+            initial: window.ZhuziControlCenter?.getBrightness?.()
               ?? Store.get('wujios.brightness', 80),
             eventName: 'wuji:cc-brightness-change',
             onChange: v => {
-              try { WujiControlCenter?.setBrightness?.(v); }
+              try { ZhuziControlCenter?.setBrightness?.(v); }
               catch { Store.set('wujios.brightness', v); }
             },
           });
@@ -2816,13 +2816,13 @@
         },
 
         mount(root, ctx) {
-          const cfg = WujiLockClock.get();
+          const cfg = ZhuziLockClock.get();
           const preview = root.querySelector('#lkcPreviewEdit');
           const seg = (id, key, cast) => {
             root.querySelectorAll(`#${id} button`).forEach(b => {
               b.addEventListener('click', () => {
                 const v = cast ? cast(b.dataset.v) : b.dataset.v;
-                const next = WujiLockClock.set({ [key]: v });
+                const next = ZhuziLockClock.set({ [key]: v });
                 syncUI(next);
                 renderClockPreview(preview);
               });
@@ -2834,9 +2834,9 @@
 
           root.querySelector('#lkcSizeRange').addEventListener('input', e => {
             /* 实时读当前布局：换布局后滑块的语义（字宽/字高）会跟着变 */
-            const key = WujiLockClock.get().layout === 'stack' ? 'width' : 'height';
-            WujiLockClock.set({ [key]: Number(e.target.value) / 100 });
-            syncUI(WujiLockClock.get());
+            const key = ZhuziLockClock.get().layout === 'stack' ? 'width' : 'height';
+            ZhuziLockClock.set({ [key]: Number(e.target.value) / 100 });
+            syncUI(ZhuziLockClock.get());
             renderClockPreview(preview);
           });
 
@@ -2875,7 +2875,7 @@
              本页不会重新 mount，预览会停留在旧配置。 */
           const offNav = ctx.nav.onChange(() => {
             if (ctx.nav.current?.route?.name === 'lockclock-edit') {
-              syncUI(WujiLockClock.get());
+              syncUI(ZhuziLockClock.get());
               renderClockPreview(preview);
             }
           });
@@ -3028,7 +3028,7 @@
 
             el.addEventListener('pointerdown', e => {
               if (e.pointerType === 'mouse' && e.button !== 0) return;
-              if (window.WujiDialog?.isOpen) return;
+              if (window.ZhuziDialog?.isOpen) return;
 
               lpFired = false;
               startX = e.clientX;
@@ -3039,7 +3039,7 @@
                 lpFired = true;
                 if (navigator.vibrate) { try { navigator.vibrate(12); } catch { } }
 
-                const res = await WujiDialog.show({
+                const res = await ZhuziDialog.show({
                   bundlename: 'com.openzhuzi.settings',
                   title: '删除主题',
                   content: `确定要删除主题「${theme.name || ''}」吗？`,
@@ -3054,9 +3054,9 @@
                 const ok = await deleteTheme(theme.id);
                 if (!ok) return;
 
-                if (WujiTheme.current === theme.id) {
+                if (ZhuziTheme.current === theme.id) {
                   const fallback = (SYS[0] && SYS[0].id) || 'sea';
-                  try { await WujiTheme.load(fallback); } catch (e) {
+                  try { await ZhuziTheme.load(fallback); } catch (e) {
                     console.warn('[themes] fallback load failed:', e);
                   }
                 }
@@ -3152,7 +3152,7 @@
 
           gotoBtn.addEventListener('click', () => {
             try {
-              window.WujiAppLauncher?.open('com.openzhuzi.themes', {});
+              window.ZhuziAppLauncher?.open('com.openzhuzi.themes', {});
             } catch (e) { console.error(e); }
           });
 
@@ -3199,7 +3199,7 @@
           }
 
           async function refresh() {
-            const active = WujiTheme.current === theme.id;
+            const active = ZhuziTheme.current === theme.id;
             if (active) {
               btn.disabled = true;
               btn.querySelector('.theme-btn__label').textContent = '使用中';
@@ -3213,7 +3213,7 @@
           btn.addEventListener('click', async () => {
             if (btn.disabled) return;
             try {
-              await WujiTheme.load(theme.id);
+              await ZhuziTheme.load(theme.id);
               refresh();
             } catch (e) { console.error('[theme] 应用失败', e); }
           });
@@ -3263,14 +3263,14 @@
           }
 
           function ensureBackup() {
-            if (window.WujiBackup) return true;
+            if (window.ZhuziBackup) return true;
             setStatus('备份模块未加载，请检查 backup.js 是否已在 index.html 引入', 'error');
             return false;
           }
 
           exportBtn.addEventListener('click', () => {
             if (busy || !ensureBackup()) return;
-            WujiOverlay.open({ bundlename: 'com.openzhuzi.settings', name: 'backup' });
+            ZhuziOverlay.open({ bundlename: 'com.openzhuzi.settings', name: 'backup' });
           });
 
           importBtn.addEventListener('click', () => {
@@ -3285,7 +3285,7 @@
 
             let answer = '恢复';
             try {
-              answer = await WujiDialog.show({
+              answer = await ZhuziDialog.show({
                 bundlename: 'com.openzhuzi.settings',
                 title: '恢复备份',
                 content: `将从「${file.name}」恢复全部数据，覆盖当前设备所有应用数据，并自动重启。\n确定继续？`,
@@ -3305,7 +3305,7 @@
             setStatus('正在恢复…');
 
             try {
-              await WujiBackup.importAll(file, {
+              await ZhuziBackup.importAll(file, {
                 onProgress: ({ phase, current, total, name }) => {
                   if (phase === 'localStorage') {
                     setStatus('正在恢复设置…');
@@ -3320,7 +3320,7 @@
                 },
               });
               setStatus('恢复完成，正在重启…', 'ok');
-              setTimeout(() => WujiBackup.triggerRestart(), 400);
+              setTimeout(() => ZhuziBackup.triggerRestart(), 400);
             } catch (e) {
               console.error('[settings/backup]', e);
               setStatus('恢复失败：' + (e.message || '未知错误'), 'error');
@@ -3364,7 +3364,7 @@
 
               <div class="sideload-tip" style="padding:3px 25px 0;">
                 JS 顶层必须调用
-                <code>WujiApps.registerInstalled({...})</code>，
+                <code>ZhuziApps.registerInstalled({...})</code>，
                 图标请用 <code>data:</code> URL 或远程 <code>https</code> 地址，
                 不要用相对路径。
               </div>
@@ -3415,11 +3415,11 @@
           /* 临时替换 registerInstalled 捕获 meta */
           function captureRegistration(code) {
             return new Promise((resolve, reject) => {
-              const orig = WujiApps.registerInstalled;
+              const orig = ZhuziApps.registerInstalled;
               let captured = null;
               let count = 0;
 
-              WujiApps.registerInstalled = meta => {
+              ZhuziApps.registerInstalled = meta => {
                 captured = meta;
                 count++;
                 return true;
@@ -3428,10 +3428,10 @@
               try {
                 new Function(code)();
               } catch (e) {
-                WujiApps.registerInstalled = orig;
+                ZhuziApps.registerInstalled = orig;
                 return reject(new Error('执行失败：' + (e.message || e)));
               } finally {
-                WujiApps.registerInstalled = orig;
+                ZhuziApps.registerInstalled = orig;
               }
 
               if (count === 0) return reject(new Error('JS 未调用 registerInstalled'));
@@ -3444,7 +3444,7 @@
           }
 
           async function installSideload(meta, code) {
-            return WujiAppInstaller.install(
+            return ZhuziAppInstaller.install(
               {
                 bundle: meta.bundlename,
                 name: meta.name,
@@ -3481,13 +3481,13 @@
               const meta = await captureRegistration(code);
               const bundle = meta.bundlename;
 
-              const exist = WujiApps.get(bundle);
-              if (exist && !WujiApps.isInstalled(bundle)) {
+              const exist = ZhuziApps.get(bundle);
+              if (exist && !ZhuziApps.isInstalled(bundle)) {
                 throw new Error(`包名 ${bundle} 已被系统应用占用`);
               }
 
-              const isUpdate = WujiApps.isInstalled(bundle);
-              const res = await WujiDialog.show({
+              const isUpdate = ZhuziApps.isInstalled(bundle);
+              const res = await ZhuziDialog.show({
                 bundlename: 'com.openzhuzi.settings',
                 icon: meta.icon || '',
                 title: isUpdate ? '更新侧载应用' : '安装侧载应用',
@@ -3524,7 +3524,7 @@
           disableBtn.addEventListener('click', async () => {
             if (busy) return;
 
-            const res = await WujiDialog.show({
+            const res = await ZhuziDialog.show({
               bundlename: 'com.openzhuzi.settings',
               title: '关闭开发者选项',
               content: '关闭后侧载入口会隐藏，已安装的侧载应用不受影响。',

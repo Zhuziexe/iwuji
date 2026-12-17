@@ -57,7 +57,7 @@
 
   /* ---------- 系统音量 ----------
      约定和 store-apps/catchstars.js 的 readVolume()、store-apps/piano.js 一致：
-     HardwareUI → WujiControlCenter → Store('wujios.volume')，返回 0..100。 */
+     HardwareUI → ZhuziControlCenter → Store('wujios.volume')，返回 0..100。 */
   function clampVolume(v) {
     const n = Number(v);
     if (!isFinite(n)) return 60;
@@ -67,7 +67,7 @@
   function readVolume() {
     try {
       if (window.HardwareUI?.getVolume) return clampVolume(HardwareUI.getVolume());
-      if (window.WujiControlCenter?.getVolume) return clampVolume(WujiControlCenter.getVolume());
+      if (window.ZhuziControlCenter?.getVolume) return clampVolume(ZhuziControlCenter.getVolume());
       if (window.Store) return clampVolume(Store.get('wujios.volume', 60));
     } catch { }
     return 60;
@@ -114,7 +114,7 @@
       };
 
       try {
-        const f = await WujiFileSystem.read(['Pictures', name]);
+        const f = await ZhuziFileSystem.read(['Pictures', name]);
         if (!f || record.disposed) return;
 
         vurl = URL.createObjectURL(f);
@@ -197,7 +197,7 @@
     <line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/>
   </svg>`;
 
-  WujiApps.register({
+  ZhuziApps.register({
     bundlename: BUNDLE,
     name: '图库',
     icon: '../assets/photos.svg',
@@ -646,7 +646,7 @@
 
     routes: {
       /* 橙子分享：应用级 route（分享面板作为 activity 进栈） */
-      share: window.WujiShare?.route,
+      share: window.ZhuziShare?.route,
 
       home: {
         name: 'home',
@@ -677,7 +677,7 @@
         },
 
         mount(root, ctx) {
-          if (!window.WujiFileSystem?.supported) {
+          if (!window.ZhuziFileSystem?.supported) {
             root.innerHTML = `<div class="ph-page"><div class="ph-empty">当前浏览器不支持文件系统</div></div>`;
             return;
           }
@@ -803,7 +803,7 @@
             } else {
               (async () => {
                 try {
-                  const f = await WujiFileSystem.read(['Pictures', file.name]);
+                  const f = await ZhuziFileSystem.read(['Pictures', file.name]);
                   if (!f || record.disposed) return;
                   const url = URL.createObjectURL(f);
                   record.url = url;
@@ -900,7 +900,7 @@
           async function loadFiles() {
             let items = [];
             try {
-              items = await WujiFileSystem.list(['Pictures']);
+              items = await ZhuziFileSystem.list(['Pictures']);
             } catch (e) {
               console.warn('[photos] list failed', e);
             }
@@ -977,8 +977,8 @@
             if (!n) return;
 
             let ok = true;
-            if (window.WujiDialog?.show) {
-              const res = await WujiDialog.show({
+            if (window.ZhuziDialog?.show) {
+              const res = await ZhuziDialog.show({
                 bundlename: BUNDLE,
                 title: '删除照片',
                 content: `确定删除选中的 ${n} 张照片？删除后无法恢复`,
@@ -997,7 +997,7 @@
             let fail = 0;
             for (const name of names) {
               try {
-                await WujiFileSystem.remove(['Pictures', name]);
+                await ZhuziFileSystem.remove(['Pictures', name]);
               } catch (e) {
                 console.warn('[photos] delete failed', name, e);
                 fail++;
@@ -1006,7 +1006,7 @@
 
             if (navigator.vibrate) { try { navigator.vibrate(12); } catch { } }
             if (fail) {
-              try { window.WujiToast?.show?.(`${fail} 张删除失败`); } catch { }
+              try { window.ZhuziToast?.show?.(`${fail} 张删除失败`); } catch { }
             }
 
             exitSelectMode();
@@ -1361,7 +1361,7 @@
             updateDragEnabled();
 
             try {
-              const f = await WujiFileSystem.read(['Pictures', currentName]);
+              const f = await ZhuziFileSystem.read(['Pictures', currentName]);
               if (disposed || !f) return;
               freeUrl();
               url = URL.createObjectURL(f);
@@ -1420,7 +1420,7 @@
 
           (async () => {
             try {
-              const items = await WujiFileSystem.list(['Pictures']);
+              const items = await ZhuziFileSystem.list(['Pictures']);
               list = (Array.isArray(items) ? items : [])
                 .filter(it => it.kind === 'file' && isMediaName(it.name))
                 .sort((a, b) => (b.mtime || 0) - (a.mtime || 0));
@@ -1666,12 +1666,12 @@
             e.stopPropagation();
             if (!currentName) return;
             try {
-              const file = await WujiFileSystem.read(['Pictures', currentName]);
+              const file = await ZhuziFileSystem.read(['Pictures', currentName]);
               if (!file) return;
-              WujiShare?.open([file], ctx);
+              ZhuziShare?.open([file], ctx);
             } catch (err) {
               console.error('[photos share]', err);
-              try { WujiToast?.show?.('读取文件失败'); } catch { }
+              try { ZhuziToast?.show?.('读取文件失败'); } catch { }
             }
           });
 
@@ -1681,8 +1681,8 @@
             busy = true;
 
             let ok = true;
-            if (window.WujiDialog?.show) {
-              const res = await WujiDialog.show({
+            if (window.ZhuziDialog?.show) {
+              const res = await ZhuziDialog.show({
                 bundlename: BUNDLE,
                 title: '删除照片',
                 content: '删除后无法恢复',
@@ -1699,7 +1699,7 @@
             if (!ok) { busy = false; return; }
 
             try {
-              await WujiFileSystem.remove(['Pictures', currentName]);
+              await ZhuziFileSystem.remove(['Pictures', currentName]);
               window.dispatchEvent(new CustomEvent('wuji:photos-changed'));
               notifyGridReload();
               if (navigator.vibrate) { try { navigator.vibrate(12); } catch { } }
@@ -1794,7 +1794,7 @@
 
             (async () => {
               try {
-                const file = await WujiFileSystem.read(['Pictures', name]);
+                const file = await ZhuziFileSystem.read(['Pictures', name]);
                 if (disposed || !file) return;
                 iurl = URL.createObjectURL(file);
 
@@ -1847,7 +1847,7 @@
 
           (async () => {
             try {
-              const file = await WujiFileSystem.read(['Pictures', name]);
+              const file = await ZhuziFileSystem.read(['Pictures', name]);
               if (disposed || !file) return;
               vurl = URL.createObjectURL(file);
 

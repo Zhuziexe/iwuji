@@ -35,7 +35,7 @@
     return next;
   }
 
-  WujiApps.registerInstalled({
+  ZhuziApps.registerInstalled({
     bundlename: BUNDLE,
     name: '吴际心情',
     icon: './assets/mood.svg',

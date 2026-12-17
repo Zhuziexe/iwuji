@@ -19,7 +19,7 @@
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  function toast(msg) { try { WujiToast?.show?.(msg); } catch { } }
+  function toast(msg) { try { ZhuziToast?.show?.(msg); } catch { } }
 
   /* 把 #rrggbb 按 amount(-1..1) 调亮/调暗，用于渐变暗部 */
   function shade(hex, amount) {
@@ -107,7 +107,7 @@
     ctx.restore();
   }
 
-  WujiApps.registerInstalled({
+  ZhuziApps.registerInstalled({
     bundlename: BUNDLE,
     name: '吴际牛逼生成器',
     icon: './assets/nbcreator.svg',
@@ -406,10 +406,10 @@
               const blob = await new Promise((res, rej) => {
                 out.toBlob(b => b ? res(b) : rej(new Error('生成图片失败')), 'image/png');
               });
-              if (!window.WujiFileSystem?.add) throw new Error('文件系统不可用');
+              if (!window.ZhuziFileSystem?.add) throw new Error('文件系统不可用');
               const name = `吴际牛逼_${Date.now()}.png`;
               const file = new File([blob], name, { type: 'image/png' });
-              await WujiFileSystem.add(['Pictures'], file, { name });
+              await ZhuziFileSystem.add(['Pictures'], file, { name });
               try { window.dispatchEvent(new CustomEvent('wuji:photos-changed')); } catch { }
               toast('已保存到图库');
             } catch (e) {

@@ -473,7 +473,7 @@
     function systemVolume() {
       try {
         if (window.HardwareUI && typeof HardwareUI.getVolume === 'function') return HardwareUI.getVolume();
-        if (window.WujiControlCenter && typeof WujiControlCenter.getVolume === 'function') return WujiControlCenter.getVolume();
+        if (window.ZhuziControlCenter && typeof ZhuziControlCenter.getVolume === 'function') return ZhuziControlCenter.getVolume();
         return Store.get('wujios.volume', 60);
       } catch (e) { return 60; }
     }
@@ -1043,7 +1043,7 @@
   /* =========================================================
      注册应用
      ========================================================= */
-  WujiApps.registerInstalled({
+  ZhuziApps.registerInstalled({
     bundlename: BUNDLE,
     name: '别别迷宫',
     icon: './assets/biebiemaze.svg',

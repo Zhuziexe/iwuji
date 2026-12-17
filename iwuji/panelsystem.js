@@ -69,7 +69,7 @@ window.PanelSystem = (() => {
     v = 0;
     open = true;
 
-    try { WujiNotification?.hideBanner?.(); } catch { }
+    try { ZhuziNotification?.hideBanner?.(); } catch { }
 
     apply(animate);
   }
@@ -105,7 +105,7 @@ window.PanelSystem = (() => {
   }
 
   function startGesture(target, x, y) {
-    if (window.WujiOverlay?.isOpen) return false;
+    if (window.ZhuziOverlay?.isOpen) return false;
     if (osEl.dataset.power !== 'running') return false;
     if (osEl.dataset.view === 'locked') return false;
     if (!open && panelsBlocked()) return false;

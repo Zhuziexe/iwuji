@@ -1,6 +1,6 @@
 /* 牛逼蓝 —— 轻量「一镜到底」主题：明亮大光晕 + 柔光点，纯 CSS transform 随解锁进度运动，
    零 canvas / 零 RAF；JS 只在状态变化时写一个 --p 变量。 */
-WujiTheme.define({
+ZhuziTheme.define({
   id: 'niu-blue',
   name: '牛逼蓝',
   version: '1.0.0',

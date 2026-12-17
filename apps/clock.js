@@ -24,10 +24,10 @@
     const BASS = [196, 196, 175, 175];  // 每 3 拍换一次低音
 
     function ensureCtx() {
-      return window.WujiAudio?.get?.() || null;
+      return window.ZhuziAudio?.get?.() || null;
     }
     function unlock() {
-      try { window.WujiAudio?.unlock?.(); } catch { }
+      try { window.ZhuziAudio?.unlock?.(); } catch { }
     }
 
     /* 钢琴式泛音：多个正弦按比例叠加，指数衰减 */
@@ -212,7 +212,7 @@
 
     function publishNotif() {
       const secs = Math.max(0, Math.ceil(remaining));
-      WujiNotification.publish({
+      ZhuziNotification.publish({
         bundlename: BUNDLE,
         id: NOTIF_ID,
         title: '计时器',
@@ -223,7 +223,7 @@
       });
     }
     function unpublishNotif() {
-      WujiNotification.unpublish({ bundlename: BUNDLE, id: NOTIF_ID });
+      ZhuziNotification.unpublish({ bundlename: BUNDLE, id: NOTIF_ID });
     }
 
     function stopTick() {
@@ -256,7 +256,7 @@
         /* 响铃：离线渲染的合成闹铃，循环播放直到用户关闭 */
         try { Alarm.start(); } catch (e) { console.warn('[Alarm] start', e); }
 
-        WujiOverlay.open({ bundlename: BUNDLE, name: 'timeoutoverlay' });
+        ZhuziOverlay.open({ bundlename: BUNDLE, name: 'timeoutoverlay' });
         emit();
       }
     }
@@ -333,7 +333,7 @@
     };
   })();
 
-  WujiApps.register({
+  ZhuziApps.register({
     bundlename: BUNDLE,
     name: '时钟',
     icon: '../assets/clock.svg',
@@ -785,7 +785,7 @@
               applyPos(maxX, true);
               setTimeout(() => {
                 Timer.dismiss();
-                WujiOverlay.close();
+                ZhuziOverlay.close();
               }, 120);
             } else {
               applyPos(0, true);

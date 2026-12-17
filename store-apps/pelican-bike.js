@@ -4,7 +4,7 @@
   const BUNDLE = 'com.zhuzi.pelicanbike';
   const URL = 'https://zhuziexe.github.io/3d-pelican-ride/';
 
-  WujiApps.registerInstalled({
+  ZhuziApps.registerInstalled({
     bundlename: BUNDLE,
     name: '鹈鹕骑自行车',
     icon: './assets/pelican-bike.svg',

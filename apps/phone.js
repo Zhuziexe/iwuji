@@ -22,7 +22,7 @@
     const num = String(number || '').trim();
     if (!num) return;
     try {
-      WujiNotification.publish({
+      ZhuziNotification.publish({
         bundlename: BUNDLE,
         id: Date.now(),
         title: '未接来电',
@@ -71,12 +71,12 @@
     let playing = false;
 
     function ensureCtx() {
-      return window.WujiAudio?.get?.() || null;
+      return window.ZhuziAudio?.get?.() || null;
     }
 
     function unlock() {
-      if (window.WujiAudio?.unlock) {
-        window.WujiAudio.unlock().catch(() => { });
+      if (window.ZhuziAudio?.unlock) {
+        window.ZhuziAudio.unlock().catch(() => { });
       }
     }
 
@@ -318,7 +318,7 @@
       let msg = '无法获取麦克风';
       if (err.name === 'NotAllowedError') msg = '麦克风权限被拒绝';
       else if (err.name === 'NotFoundError') msg = '没有麦克风设备';
-      try { WujiToast.show(msg); } catch { }
+      try { ZhuziToast.show(msg); } catch { }
       throw err;
     }
   }
@@ -376,9 +376,9 @@
     S.target = '';
     S.callStart = 0;
     detachRemoteAudio();
-    try { WujiOverlay.close(); } catch { }
+    try { ZhuziOverlay.close(); } catch { }
     notify();
-    try { WujiToast.show('对方正忙'); } catch { }
+    try { ZhuziToast.show('对方正忙'); } catch { }
   }
 
   function handleRemoteCancel() {
@@ -391,7 +391,7 @@
     if (call) { try { call.close(); } catch { } }
     S.status = 'idle';
     S.target = '';
-    try { WujiOverlay.close(); } catch { }
+    try { ZhuziOverlay.close(); } catch { }
     notify();
 
     notifyMissedCall(callerId);
@@ -409,9 +409,9 @@
     S.target = '';
     S.callStart = 0;
     detachRemoteAudio();
-    try { WujiOverlay.close(); } catch { }
+    try { ZhuziOverlay.close(); } catch { }
     notify();
-    try { WujiToast.show('对方已挂断'); } catch { }
+    try { ZhuziToast.show('对方已挂断'); } catch { }
   }
 
   /* 固定号码：存 localStorage，重启不换号；仅当该号被占用(unavailable-id)才换新。 */
@@ -430,7 +430,7 @@
   }
   function publishNewNumber(n) {
     try {
-      WujiNotification.publish({
+      ZhuziNotification.publish({
         bundlename: BUNDLE,
         id: 1,
         title: '电话',
@@ -461,14 +461,14 @@
       /* ★ 橙子分享复用电话 peer：暴露只读访问器。
          号码直接取运行时 S.myPeerId（unavailable-id 会换号），
          与电话「我的号码」显示一致；多标签页各读各的，不读 localStorage，避免串号。 */
-      try { window.WujiPhonePeer = () => (S.peer && !S.peer.destroyed ? S.peer : null); } catch { }
-      try { window.WujiPhoneNumber = () => S.myPeerId || ''; } catch { }
-      try { window.WujiShare?.onPeerReady?.(S.peer, pid); } catch { }
+      try { window.ZhuziPhonePeer = () => (S.peer && !S.peer.destroyed ? S.peer : null); } catch { }
+      try { window.ZhuziPhoneNumber = () => S.myPeerId || ''; } catch { }
+      try { window.ZhuziShare?.onPeerReady?.(S.peer, pid); } catch { }
       notify();
     });
 
     peer.on('connection', conn => {
-      /* ★ 橙子分享：非电话信令的数据交给 WujiShare 处理（复用同一 peer / 同一号码）。
+      /* ★ 橙子分享：非电话信令的数据交给 ZhuziShare 处理（复用同一 peer / 同一号码）。
          电话信令是 {type:'reject'|'cancel'|'hangup'}，其余交给分享模块。 */
       conn.on('data', data => {
         if (!data) return;
@@ -476,7 +476,7 @@
         else if (data.type === 'cancel') handleRemoteCancel();
         else if (data.type === 'hangup') handleRemoteHangup();
         else {
-          try { window.WujiShare?.onData?.(data, conn, peer); } catch (e) { console.warn('[phone] share data', e); }
+          try { window.ZhuziShare?.onData?.(data, conn, peer); } catch (e) { console.warn('[phone] share data', e); }
           return;   // 不关闭连接：文件传输可能分片，交给分享模块管理生命周期
         }
         try { conn.close(); } catch { }
@@ -495,7 +495,7 @@
       S.status = 'incoming';
       S.target = call.peer;
       notify();
-      try { WujiOverlay.open({ bundlename: BUNDLE, name: 'call' }); } catch { }
+      try { ZhuziOverlay.open({ bundlename: BUNDLE, name: 'call' }); } catch { }
       Ringtone.start();
 
       call.on('close', () => {
@@ -503,10 +503,10 @@
         S.pendingCall = null;
         S.status = 'idle';
         S.target = '';
-        try { WujiOverlay.close(); } catch { }
+        try { ZhuziOverlay.close(); } catch { }
         Ringtone.stop();
         notify();
-        try { WujiToast.show('来电已挂断'); } catch { }
+        try { ZhuziToast.show('来电已挂断'); } catch { }
       });
     });
 
@@ -555,10 +555,10 @@
   }
 
   async function dial(target) {
-    if (!S.ready) { try { WujiToast.show('号码未就绪'); } catch { } return; }
+    if (!S.ready) { try { ZhuziToast.show('号码未就绪'); } catch { } return; }
     if (!target) return;
-    if (target === S.myPeerId) { try { WujiToast.show('不能拨打自己的号码'); } catch { } return; }
-    if (S.activeCall || S.pendingCall) { try { WujiToast.show('通话中'); } catch { } return; }
+    if (target === S.myPeerId) { try { ZhuziToast.show('不能拨打自己的号码'); } catch { } return; }
+    if (S.activeCall || S.pendingCall) { try { ZhuziToast.show('通话中'); } catch { } return; }
 
     try { await ensureMic(); } catch { return; }
 
@@ -570,13 +570,13 @@
       S.status = 'idle';
       S.target = '';
       notify();
-      try { WujiToast.show('拨打失败'); } catch { }
+      try { ZhuziToast.show('拨打失败'); } catch { }
       return;
     }
     S.activeCall = call;
     notify();
 
-    try { WujiOverlay.open({ bundlename: BUNDLE, name: 'call' }); } catch { }
+    try { ZhuziOverlay.open({ bundlename: BUNDLE, name: 'call' }); } catch { }
 
     call.on('stream', remote => {
       S.status = 'active';
@@ -593,24 +593,24 @@
       S.target = '';
       S.callStart = 0;
       detachRemoteAudio();
-      try { WujiOverlay.close(); } catch { }
+      try { ZhuziOverlay.close(); } catch { }
       notify();
       if (wasActive) {
-        try { WujiToast.show('对方已挂断'); } catch { }
+        try { ZhuziToast.show('对方已挂断'); } catch { }
       }
     });
 
     call.on('error', err => {
       if (S.activeCall !== call) return;
       if (err && err.type === 'peer-unavailable') {
-        try { WujiToast.show('对方不在线'); } catch { }
+        try { ZhuziToast.show('对方不在线'); } catch { }
       }
       S.activeCall = null;
       S.status = 'idle';
       S.target = '';
       S.callStart = 0;
       detachRemoteAudio();
-      try { WujiOverlay.close(); } catch { }
+      try { ZhuziOverlay.close(); } catch { }
       notify();
     });
   }
@@ -625,7 +625,7 @@
     catch {
       try { call.close(); } catch { }
       S.status = 'idle'; S.target = '';
-      try { WujiOverlay.close(); } catch { }
+      try { ZhuziOverlay.close(); } catch { }
       notify();
       return;
     }
@@ -645,9 +645,9 @@
       S.target = '';
       S.callStart = 0;
       detachRemoteAudio();
-      try { WujiOverlay.close(); } catch { }
+      try { ZhuziOverlay.close(); } catch { }
       notify();
-      try { WujiToast.show('对方已挂断'); } catch { }
+      try { ZhuziToast.show('对方已挂断'); } catch { }
     });
 
     call.on('error', () => {
@@ -657,7 +657,7 @@
       S.target = '';
       S.callStart = 0;
       detachRemoteAudio();
-      try { WujiOverlay.close(); } catch { }
+      try { ZhuziOverlay.close(); } catch { }
       notify();
     });
   }
@@ -673,7 +673,7 @@
     }
     S.status = 'idle';
     S.target = '';
-    try { WujiOverlay.close(); } catch { }
+    try { ZhuziOverlay.close(); } catch { }
     notify();
   }
 
@@ -688,7 +688,7 @@
     S.target = '';
     S.callStart = 0;
     detachRemoteAudio();
-    try { WujiOverlay.close(); } catch { }
+    try { ZhuziOverlay.close(); } catch { }
     notify();
 
     if (peerId) {
@@ -696,7 +696,7 @@
     }
   }
 
-  WujiApps.register({
+  ZhuziApps.register({
     bundlename: BUNDLE,
     name: '电话',
     icon: '../assets/phone.svg',
@@ -714,7 +714,7 @@
     onShutdown() {
       try { destroyPeer(); } catch { }
       Ringtone.stop();
-      try { WujiOverlay.close(); } catch { }
+      try { ZhuziOverlay.close(); } catch { }
     },
 
     styles: `
@@ -1012,7 +1012,7 @@
 
           function render() {
             if (S.status === 'idle') {
-              try { WujiOverlay.close(); } catch { }
+              try { ZhuziOverlay.close(); } catch { }
               return;
             }
 
@@ -1212,7 +1212,7 @@
 
           function onDial() {
             if (!number) return;
-            if (S.status !== 'idle') { try { WujiToast.show('通话中'); } catch { } return; }
+            if (S.status !== 'idle') { try { ZhuziToast.show('通话中'); } catch { } return; }
             if (navigator.vibrate) { try { navigator.vibrate(20); } catch { } }
             dial(number);
           }

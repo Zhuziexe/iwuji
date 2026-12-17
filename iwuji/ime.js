@@ -1058,7 +1058,7 @@
       state.base = isFieldDiv(t) ? (t.textContent || '') : (t.value || '');
       state.composing = ''; state.digits = ''; state.segs = null;
       state.segIdx = 0; state.keyPos = 0; state.cursorMoved = false;
-      // ★ data-wj-ime-mode="num" → 弹出纯数字键盘（WujiDialog 数字输入模式）
+      // ★ data-wj-ime-mode="num" → 弹出纯数字键盘（ZhuziDialog 数字输入模式）
       var wanted = t.getAttribute && t.getAttribute('data-wj-ime-mode');
       if (wanted === 'num') setMode(MODE.NUM);
       else if (state.mode === MODE.NUM) setMode(MODE.CN9);

@@ -8,11 +8,11 @@
         - home：主页（背景 banner + 原版玻璃卡片 + 开始按钮 + 最高分）→ ctx.push('game')
         - game：游戏页（stage 单一宽度源：topbar 与 canvas-shell 同宽）
           顶部「主页」/ 结算「返回主页」/ 系统返回手势 → ctx.pop() 回 home
-        路由分层由 WujiNavigation 负责，本应用不手动设置 z-index。
+        路由分层由 ZhuziNavigation 负责，本应用不手动设置 z-index。
      2) background / foreground 钩子：后台暂停主循环，前台重置时间基准。
      3) 最高分存 AppStorage.for(BUNDLE)。
      4) 应用对象 onResize 钩子：宿主视口变化时重排（zhuzios 窗口拖拽缩放 /
-        最大化，wujios 窗口 resize），由 WujiApps.notifyResize 调用。
+        最大化，wujios 窗口 resize），由 ZhuziApps.notifyResize 调用。
      5) 图片全走 CDN：主 cdn.jsdelivr.net，备 gcore.jsdelivr.net，自动切换。
    ========================================================= */
 (() => {
@@ -1680,7 +1680,7 @@
   }
 
   /* ===================== 注册应用 ===================== */
-  WujiApps.registerInstalled({
+  ZhuziApps.registerInstalled({
     bundlename: BUNDLE,
     name: '合成大肥鱼',
     icon: './assets/dafeiyu-icon.webp',

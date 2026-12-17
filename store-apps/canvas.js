@@ -53,9 +53,9 @@
     const p = n => String(n).padStart(2, '0');
     return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
   }
-  function toast(msg) { try { WujiToast?.show?.(msg); } catch { } }
+  function toast(msg) { try { ZhuziToast?.show?.(msg); } catch { } }
 
-  WujiApps.registerInstalled({
+  ZhuziApps.registerInstalled({
     bundlename: BUNDLE,
     name: '竹子画板',
     icon: './assets/canvas.jpg',
@@ -323,7 +323,7 @@
 
           /* 新建：先弹窗命名，校验通过才进编辑器 */
           addBtn.addEventListener('click', async () => {
-            const out = await WujiDialog.show({
+            const out = await ZhuziDialog.show({
               bundlename: BUNDLE,
               title: '新建画布',
               input: { value: '', placeholder: '输入画布名称' },
@@ -674,8 +674,8 @@
               const safe = String(canvasName || '画布').replace(/[\\/:*?"<>|]/g, '_');
               const name = `${safe}_${Date.now()}.jpg`;
               const file = new File([blob], name, { type: 'image/jpeg' });
-              if (!window.WujiFileSystem?.add) throw new Error('文件系统不可用');
-              await WujiFileSystem.add(['Pictures'], file, { name });
+              if (!window.ZhuziFileSystem?.add) throw new Error('文件系统不可用');
+              await ZhuziFileSystem.add(['Pictures'], file, { name });
               try { window.dispatchEvent(new CustomEvent('wuji:photos-changed')); } catch { }
               toast('已保存到图库');
             } catch (e) {
@@ -749,7 +749,7 @@
     const item = (S.list || []).find(x => x.id === id);
     if (!item) return;
 
-    const res = await WujiDialog.show({
+    const res = await ZhuziDialog.show({
       bundlename: BUNDLE,
       title: item.name || '未命名画布',
       content: '要重命名还是删除？',
@@ -761,7 +761,7 @@
     }).catch(() => null);
 
     if (res === '删除') {
-      const ok = await WujiDialog.show({
+      const ok = await ZhuziDialog.show({
         bundlename: BUNDLE,
         title: '删除画布',
         content: `确定删除「${item.name || '未命名画布'}」吗？`,
@@ -777,7 +777,7 @@
     }
 
     if (res === '重命名') {
-      const out = await WujiDialog.show({
+      const out = await ZhuziDialog.show({
         bundlename: BUNDLE,
         title: '重命名',
         input: { value: item.name || '', placeholder: '输入画布名称' },

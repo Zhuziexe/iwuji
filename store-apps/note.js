@@ -63,7 +63,7 @@
 
   loadNotes();
 
-  WujiApps.registerInstalled({
+  ZhuziApps.registerInstalled({
     bundlename: BUNDLE,
     name: '备忘录',
     icon: './assets/note.svg',
@@ -345,10 +345,10 @@
                   pressTimer  = null;
                   longPressed = true;
                   if (navigator.vibrate) { try { navigator.vibrate(10); } catch {} }
-                  // ★ 删除确认改用系统 WujiDialog，更好看更 wuji（替代自定义 confirm-delete 路由）。
+                  // ★ 删除确认改用系统 ZhuziDialog，更好看更 wuji（替代自定义 confirm-delete 路由）。
                   const note = findNote(id);
                   const title = (note?.title || '').trim() || '无标题';
-                  window.WujiDialog.show({
+                  window.ZhuziDialog.show({
                     bundlename: BUNDLE,
                     title: '删除后无法恢复',
                     content: `确定要删除「${title}」吗？`,

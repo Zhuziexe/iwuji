@@ -148,7 +148,7 @@
     };
   }
 
-  WujiApps.registerInstalled({
+  ZhuziApps.registerInstalled({
     bundlename: BUNDLE,
     name: '吴际音乐',
     icon: ICON_URL,

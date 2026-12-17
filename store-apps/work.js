@@ -109,9 +109,9 @@
   async function renderDocx(file, container) {
     await loadLib('mammoth');
 
-    const blob = WujiFileSystem.readAny
-      ? await WujiFileSystem.readAny(file.path)
-      : await WujiFileSystem.read(file.path);
+    const blob = ZhuziFileSystem.readAny
+      ? await ZhuziFileSystem.readAny(file.path)
+      : await ZhuziFileSystem.read(file.path);
     if (!blob) throw new Error('文件不存在');
 
     if (blob.size > MAX_SIZE) {
@@ -141,9 +141,9 @@
   async function renderXlsx(file, container) {
     await loadLib('xlsx');
 
-    const blob = WujiFileSystem.readAny
-      ? await WujiFileSystem.readAny(file.path)
-      : await WujiFileSystem.read(file.path);
+    const blob = ZhuziFileSystem.readAny
+      ? await ZhuziFileSystem.readAny(file.path)
+      : await ZhuziFileSystem.read(file.path);
     if (!blob) throw new Error('文件不存在');
 
     if (blob.size > MAX_SIZE) {
@@ -244,7 +244,7 @@
   }
 
   /* ---------- 注册应用 ---------- */
-  WujiApps.registerInstalled({
+  ZhuziApps.registerInstalled({
     bundlename: BUNDLE,
     name: '吴际办公',
     icon: './assets/work.svg',
@@ -451,7 +451,7 @@
     },
 
     mount(root, ctx) {
-      if (!window.WujiFileSystem) {
+      if (!window.ZhuziFileSystem) {
         root.querySelector('#workViewer').innerHTML =
           '<div class="work-error"><div class="work-error__msg">文件系统不可用</div></div>';
         return;

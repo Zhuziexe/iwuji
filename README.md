@@ -6,7 +6,7 @@
 
 > 一个零依赖、纯前端的\*\*网页手机操作系统(WujiOS)\*\*和\*\*网页电脑操作系统(ZhuziOS)\*\*。打开浏览器就能玩：拟真手机外壳、桌面、通知与控制中心、主题、文件管理、应用商店，以及 40+ 个小应用。也能自己写应用装进去（应用就是普通 JS 文件）。
 
-原生 **HTML / CSS / JavaScript**，没有构建步骤、没有 `node\_modules`、没有框架。所有应用都是普通的 `.js` 文件，通过 `WujiApps.register({...})` 注册进系统。
+原生 **HTML / CSS / JavaScript**，没有构建步骤、没有 `node\_modules`、没有框架。所有应用都是普通的 `.js` 文件，通过 `ZhuziApps.register({...})` 注册进系统。
 
 
 
@@ -70,7 +70,7 @@ npx serve .
 
 **系统级**：桌面与分页、图标拖拽、通知中心、控制中心（亮度/音量/不息屏等）、壁纸主题、文件系统、备份与恢复、应用安装器与商店、状态栏真实电量、开发者选项(连续点击版本号7次)。
 
-**交互**：屏幕左右边缘侧滑返回、底部上滑并按住进入多任务（上滑卡片关闭应用、WujiOOMKiller 自动回收后台）、硬件键（电源/音量/Home）。
+**交互**：屏幕左右边缘侧滑返回、底部上滑并按住进入多任务（上滑卡片关闭应用、ZhuziOOMKiller 自动回收后台）、硬件键（电源/音量/Home）。
 
 **ZhuziOS**：Windows 风格任务栏（纯图标 + 运行指示条）、窗口拖拽缩放最大化、通知红点。
 
@@ -88,10 +88,10 @@ npx serve .
 
 ## 写一个应用
 
-应用本质上就是一个调用 `WujiApps.register()` 的 JS 文件，手写即可：
+应用本质上就是一个调用 `ZhuziApps.register()` 的 JS 文件，手写即可：
 
 ```js
-WujiApps.register({
+ZhuziApps.register({
   bundlename: 'com.example.helloworld',
   name: '你好世界',
   icon: './assets/app.svg',

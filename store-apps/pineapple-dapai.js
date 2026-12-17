@@ -565,7 +565,7 @@
   }
 
   function showToast(msg) {
-    try { window.WujiToast?.show?.(msg); } catch (e) {}
+    try { window.ZhuziToast?.show?.(msg); } catch (e) {}
   }
 
   const BACK_MESSAGE = '再次侧滑';
@@ -1040,7 +1040,7 @@
   /* =========================================================
      注册
      ========================================================= */
-  WujiApps.registerInstalled({
+  ZhuziApps.registerInstalled({
     bundlename: BUNDLE,
     name: '菠萝打牌',
     icon: './assets/pineapple-dapai.svg',

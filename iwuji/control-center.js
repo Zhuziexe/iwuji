@@ -1,4 +1,4 @@
-window.WujiControlCenter = (() => {
+window.ZhuziControlCenter = (() => {
   const CC_KEYS = ['wifi', 'orangeshare', 'soundmode', 'cellular'];
   
   const ICON_RING = `<svg viewBox="0 0 24 24" fill="none"

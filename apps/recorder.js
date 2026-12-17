@@ -84,7 +84,7 @@
 
   function publishNotif() {
     try {
-      WujiNotification.publish({
+      ZhuziNotification.publish({
         bundlename: BUNDLE,
         id: NOTIF_ID,
         title: NOTIF_TITLE,
@@ -100,7 +100,7 @@
 
   function unpublishNotif() {
     try {
-      WujiNotification.unpublish({ bundlename: BUNDLE, id: NOTIF_ID });
+      ZhuziNotification.unpublish({ bundlename: BUNDLE, id: NOTIF_ID });
     } catch (e) { }
   }
 
@@ -203,7 +203,7 @@
         const blob = new Blob(got, { type });
         const name = stampName(ext);
 
-        await WujiFileSystem.add([DIR], new File([blob], name, { type }), { name });
+        await ZhuziFileSystem.add([DIR], new File([blob], name, { type }), { name });
 
         if (navigator.vibrate) { try { navigator.vibrate([30, 60, 30]); } catch { } }
         ui?.onDone?.({ name, size: blob.size }, null);
@@ -286,7 +286,7 @@
           stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
   </svg>`;
 
-  WujiApps.register({
+  ZhuziApps.register({
     bundlename: BUNDLE,
     name: '录音机',
     icon: '../assets/recorder.svg',
@@ -467,7 +467,7 @@
         },
 
         mount(root, ctx) {
-          if (!window.WujiFileSystem?.supported) {
+          if (!window.ZhuziFileSystem?.supported) {
             root.querySelector('#recList').innerHTML =
               `<div class="rec-empty">当前浏览器不支持文件系统</div>`;
             return;
@@ -510,7 +510,7 @@
             stopPlayback();
 
             try {
-              const f = await WujiFileSystem.read([DIR, name]);
+              const f = await ZhuziFileSystem.read([DIR, name]);
               if (!f || disposed) return;
 
               audioUrl = URL.createObjectURL(f);
@@ -612,8 +612,8 @@
             const ext = dot > 0 ? name.slice(dot) : '';
 
             let next = null;
-            if (window.WujiDialog?.show) {
-              const res = await WujiDialog.show({
+            if (window.ZhuziDialog?.show) {
+              const res = await ZhuziDialog.show({
                 bundlename: BUNDLE,
                 title: '重命名',
                 content: '输入新的文件名',
@@ -647,7 +647,7 @@
             const finalName = next + ext;
             try {
               if (playingEl && playingEl.dataset.name === name) stopPlayback();
-              await WujiFileSystem.rename([DIR, name], finalName);
+              await ZhuziFileSystem.rename([DIR, name], finalName);
               if (navigator.vibrate) { try { navigator.vibrate(10); } catch { } }
               await loadList();
             } catch (e) {
@@ -661,8 +661,8 @@
             if (playingEl === itemEl) stopPlayback();
 
             let ok = true;
-            if (window.WujiDialog?.show) {
-              const res = await WujiDialog.show({
+            if (window.ZhuziDialog?.show) {
+              const res = await ZhuziDialog.show({
                 bundlename: BUNDLE,
                 title: '删除录音',
                 content: '删除后无法恢复',
@@ -678,7 +678,7 @@
             if (!ok) return;
 
             try {
-              await WujiFileSystem.remove([DIR, name]);
+              await ZhuziFileSystem.remove([DIR, name]);
               if (navigator.vibrate) { try { navigator.vibrate(12); } catch { } }
               await loadList();
             } catch (e) {
@@ -688,7 +688,7 @@
 
           async function loadList() {
             try {
-              const items = await WujiFileSystem.list([DIR]);
+              const items = await ZhuziFileSystem.list([DIR]);
               if (disposed) return;
               recordings = (Array.isArray(items) ? items : [])
                 .filter(it => it.kind === 'file')

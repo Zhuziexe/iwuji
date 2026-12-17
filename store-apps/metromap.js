@@ -29,7 +29,7 @@
 
   const DEFAULT_ZOOM = 6;
 
-  WujiApps.registerInstalled({
+  ZhuziApps.registerInstalled({
     bundlename: BUNDLE,
     name: '地铁图',
     icon: './assets/metromap.svg',
@@ -286,7 +286,7 @@
 
         unmount() {
           (async () => {
-          WujiNotification.publish({
+          ZhuziNotification.publish({
             bundlename: 'com.wujinb.metromap',
             id: 1001,
             title: '地铁图',

@@ -32,7 +32,7 @@
     return true;
   }
 
-  WujiApps.registerInstalled({
+  ZhuziApps.registerInstalled({
     bundlename: BUNDLE,
     name: '吴际电台',
     icon: ICON_URL,

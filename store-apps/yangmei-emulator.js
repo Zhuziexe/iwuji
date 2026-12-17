@@ -5,7 +5,7 @@
   const DESIGN_W = 420, DESIGN_H = 560;   // wujios.html 的设计分辨率（与 index.html 一致）
   const LONG_PRESS_MS = 650;
 
-  WujiApps.registerInstalled({
+  ZhuziApps.registerInstalled({
     bundlename: BUNDLE,
     name: 'Yangmei Emulator',
     icon: './assets/yangmei-emulator.svg',

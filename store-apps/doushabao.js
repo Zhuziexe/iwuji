@@ -280,7 +280,7 @@
   /* ================================================================
      应用注册
      ================================================================ */
-  WujiApps.registerInstalled({
+  ZhuziApps.registerInstalled({
     bundlename: BUNDLE,
     name: '豆沙包',
     icon: './assets/doushabao.svg',

@@ -202,7 +202,7 @@
     return [];
   }
 
-  WujiApps.registerInstalled({
+  ZhuziApps.registerInstalled({
     bundlename: BUNDLE,
     name: '牛奶铁路',
     icon: './assets/niunairailway.svg',

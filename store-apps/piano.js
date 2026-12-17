@@ -45,7 +45,7 @@
   function readVolume() {
     try {
       if (window.HardwareUI?.getVolume) return clampVolume(HardwareUI.getVolume());
-      if (window.WujiControlCenter?.getVolume) return clampVolume(WujiControlCenter.getVolume());
+      if (window.ZhuziControlCenter?.getVolume) return clampVolume(ZhuziControlCenter.getVolume());
       if (window.Store) return clampVolume(Store.get('wujios.volume', 60));
     } catch (_) {}
     return 60;
@@ -121,7 +121,7 @@
     });
   }
 
-  WujiApps.registerInstalled({
+  ZhuziApps.registerInstalled({
     bundlename: BUNDLE,
     name: '迷你钢琴',
     icon: './assets/piano.svg',

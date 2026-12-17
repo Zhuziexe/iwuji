@@ -1,6 +1,6 @@
 /* 牛逼红 —— 轻量「一镜到底」主题（与牛逼蓝同构，酒红配色）：明亮大光晕 + 柔光点，
    纯 CSS transform 随解锁进度运动，零 canvas / 零 RAF；JS 只写一个 --p 变量。 */
-WujiTheme.define({
+ZhuziTheme.define({
   id: 'niu-red',
   name: '牛逼红',
   version: '1.0.0',

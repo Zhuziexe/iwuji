@@ -1,5 +1,5 @@
 /* =========================================================
-   wuji-multitask.js —— 多任务界面 + 后台管理 + WujiOOMKiller
+   wuji-multitask.js —— 多任务界面 + 后台管理 + ZhuziOOMKiller
 
    职责：
      - 后台栈：应用从前台退出时把 DOM/导航保留在后台（不 unmount）
@@ -7,10 +7,10 @@
                   上滑杀后台、桌面/清除按钮
      - 进入动画：白底遮罩+大图标 → 缩小飞入中间卡片
      - 离开动画：桌面/清除/侧滑 → fade 出，桌面/壁纸 fade 入
-     - WujiOOMKiller：应用数超阈值 / 系统卡时随机杀后台（不杀前台）
+     - ZhuziOOMKiller：应用数超阈值 / 系统卡时随机杀后台（不杀前台）
 
-   依赖：WujiApps / WujiToast / WujiLife(可选) / WujiTheme(可选)
-   挂载：window.WujiMultitask
+   依赖：ZhuziApps / ZhuziToast / ZhuziLife(可选) / ZhuziTheme(可选)
+   挂载：window.ZhuziMultitask
    ========================================================= */
 (() => {
   'use strict';
@@ -69,7 +69,7 @@
 
     function metaFor(bundle) {
       try {
-        return hooks.getAppMeta?.(bundle) || (window.WujiApps?.get?.(bundle) || {});
+        return hooks.getAppMeta?.(bundle) || (window.ZhuziApps?.get?.(bundle) || {});
       } catch { return {}; }
     }
 
@@ -402,7 +402,7 @@
         });
         hide().then(() => {
           hooks.onGoHome?.({ clearAll: true });
-          try { WujiToast?.show?.('你的iWuji已处于最佳状态'); } catch { }
+          try { ZhuziToast?.show?.('你的iWuji已处于最佳状态'); } catch { }
         });
       }, 340);
     }
@@ -441,5 +441,5 @@
     };
   }
 
-  window.WujiMultitask = { create, HOLD_MS, OOM_THRESHOLD };
+  window.ZhuziMultitask = { create, HOLD_MS, OOM_THRESHOLD };
 })();

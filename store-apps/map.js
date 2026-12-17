@@ -302,7 +302,7 @@
   }
 
   /* ========================================================= */
-  WujiApps.registerInstalled({
+  ZhuziApps.registerInstalled({
     bundlename: BUNDLE,
     name: '牛奶地图',
     icon: './assets/map.svg',
@@ -637,7 +637,7 @@
 
           const getSource = id => TILE_SOURCES[id] || TILE_SOURCES[DEFAULT_SOURCE];
           const setStatus = (t) => { if (statusEl) statusEl.textContent = t; };
-          const toast = (m) => { try { window.WujiToast?.show(m); } catch {} };
+          const toast = (m) => { try { window.ZhuziToast?.show(m); } catch {} };
 
           /**
            * 把“真实坐标”转为当前瓦片源下的显示坐标（Leaflet 内部按 WGS-84 处理，

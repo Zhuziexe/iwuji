@@ -1,7 +1,7 @@
 (() => {
   const BUNDLE = 'com.openzhuzi.taskmgr';
 
-  WujiApps.register({
+  ZhuziApps.register({
     bundlename: BUNDLE,
     name: '任务管理器',
     icon: '../assets/taskmgr.svg',
@@ -231,7 +231,7 @@
 
           /* ---------- 数据源:排除自己 ---------- */
           function getWindows() {
-            return WujiWindows.list();
+            return ZhuziWindows.list();
           }
 
           /* ---------- 模拟 CPU ---------- */
@@ -262,11 +262,11 @@
 
           /* ---------- 结束进程 ---------- */
           function killOne(winId) {
-            const w = WujiWindows.list().find(x => x.id === winId);
+            const w = ZhuziWindows.list().find(x => x.id === winId);
             if (!w) return;
 
             try {
-              WujiWindows.close(w);
+              ZhuziWindows.close(w);
             } catch (e) {
               console.warn('[taskmgr] close failed', e);
             }
@@ -275,7 +275,7 @@
 
           function killAll() {
             for (const w of getWindows()) {
-              try { WujiWindows.close(w); } catch { }
+              try { ZhuziWindows.close(w); } catch { }
             }
             render();
           }
@@ -309,7 +309,7 @@
             }
 
             listEl.innerHTML = wins.map(w => {
-              const app = WujiApps.get(w.bundle);
+              const app = ZhuziApps.get(w.bundle);
               const name = (app && app.name) || w.title || w.bundle;
               const icon = (app && app.icon) || '';
               const cpu = fakeCpu(w);

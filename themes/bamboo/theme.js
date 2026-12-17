@@ -1,4 +1,4 @@
-WujiTheme.define({
+ZhuziTheme.define({
   id: 'bamboo',
   name: '竹林',
   version: '1.0.0',

@@ -1,4 +1,4 @@
-WujiApps.register({
+ZhuziApps.register({
   bundlename: 'com.openzhuzi.calculator',
   name: '计算器',
   icon: '../assets/calculator.svg',

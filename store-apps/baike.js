@@ -49,7 +49,7 @@
     return String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
   }
 
-  WujiApps.registerInstalled({
+  ZhuziApps.registerInstalled({
     bundlename: BUNDLE,
     name: '牛奶百科',
     icon: ICON_URL,

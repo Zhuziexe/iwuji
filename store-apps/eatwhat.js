@@ -37,7 +37,7 @@
     });
   }
 
-  WujiApps.registerInstalled({
+  ZhuziApps.registerInstalled({
     bundlename: BUNDLE,
     name: '今天吃什么',
     icon: ICON_URL,

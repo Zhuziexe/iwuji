@@ -85,7 +85,7 @@
     return String(n);
   }
 
-  WujiApps.registerInstalled({
+  ZhuziApps.registerInstalled({
     bundlename: BUNDLE,
     name: 'C哩C哩',
     icon: './assets/cilicili.svg',

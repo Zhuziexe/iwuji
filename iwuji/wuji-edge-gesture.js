@@ -11,7 +11,7 @@
      - 应用内达到阈值后持续按住 1200ms → 图标变"≡"（进入多任务）
      - 锁屏/密码界面、下拉面板打开时不生效
 
-   依赖：无，挂载到 window.WujiEdgeGesture（工厂函数）
+   依赖：无，挂载到 window.ZhuziEdgeGesture（工厂函数）
    ========================================================= */
 (() => {
   'use strict';
@@ -38,7 +38,7 @@
   function create(cfg) {
     cfg = cfg || {};
     const host = cfg.host;
-    if (!host) throw new Error('[WujiEdgeGesture] 缺少 host');
+    if (!host) throw new Error('[ZhuziEdgeGesture] 缺少 host');
 
     /* ---------------- 手柄 DOM ----------------
        形状：一整条平滑曲线（像机子边框被向外拉弯），不是胶囊突块。
@@ -247,7 +247,7 @@
       clearHold();
       reset();
       if (committed) {
-        try { cfg.onCommit?.(finalSide, finalMode, y); } catch (e) { console.error('[WujiEdgeGesture] commit', e); }
+        try { cfg.onCommit?.(finalSide, finalMode, y); } catch (e) { console.error('[ZhuziEdgeGesture] commit', e); }
       } else {
         try { cfg.onCancel?.(); } catch { }
       }
@@ -311,5 +311,5 @@
     };
   }
 
-  window.WujiEdgeGesture = { create, HOLD_MS, EDGE_W };
+  window.ZhuziEdgeGesture = { create, HOLD_MS, EDGE_W };
 })();

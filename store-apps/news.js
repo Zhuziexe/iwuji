@@ -58,7 +58,7 @@
     return el;
   }
 
-  WujiApps.registerInstalled({
+  ZhuziApps.registerInstalled({
     bundlename: BUNDLE,
     name: '牛逼新闻',
     icon: ICON_URL,

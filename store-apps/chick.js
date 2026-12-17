@@ -112,7 +112,7 @@
   function syncNotification(pet, islock = false) {
     try {
       if (!pet) {
-        WujiNotification.unpublish({ bundlename: BUNDLE, id: NOTIF_ID });
+        ZhuziNotification.unpublish({ bundlename: BUNDLE, id: NOTIF_ID });
         return;
       }
 
@@ -122,7 +122,7 @@
       if (pet.mood < 20) alerts.push('不开心');
 
       if (alerts.length) {
-        WujiNotification.publish({
+        ZhuziNotification.publish({
           bundlename: BUNDLE,
           id: NOTIF_ID,
           title: '吴际小鸡',
@@ -132,7 +132,7 @@
           clickparams: {},
         });
       } else {
-        WujiNotification.unpublish({ bundlename: BUNDLE, id: NOTIF_ID });
+        ZhuziNotification.unpublish({ bundlename: BUNDLE, id: NOTIF_ID });
       }
     } catch { }
   }
@@ -363,7 +363,7 @@
     `;
   }
 
-  WujiApps.registerInstalled({
+  ZhuziApps.registerInstalled({
     bundlename: BUNDLE,
     name: '吴际小鸡',
     icon: ICON_URL,

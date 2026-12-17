@@ -803,7 +803,7 @@
   }
 
   /* ===================== 注册到 WujiOS 应用生态 ===================== */
-  WujiApps.registerInstalled({
+  ZhuziApps.registerInstalled({
     bundlename: BUNDLE,
     name: 'Claude大冒险',
     icon: './assets/claude-mario.svg',

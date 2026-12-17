@@ -138,7 +138,7 @@
   }
 
   // ==================== 应用注册 ====================
-  WujiApps.registerInstalled({
+  ZhuziApps.registerInstalled({
     bundlename: BUNDLE,
     name: '吴际跑分',
     icon: './assets/benchmark.svg',
@@ -725,12 +725,12 @@
               const text = `我的 iWuji（${DEVICE.cpu}）跑分 ${fmt(result.total)} 分，排名第 ${result.rank}，超过 ${result.beatPercent}% 的设备。`;
               if (navigator.clipboard) {
                 navigator.clipboard.writeText(text).then(() => {
-                  if (window.WujiToast) WujiToast.show('成绩已复制');
+                  if (window.ZhuziToast) ZhuziToast.show('成绩已复制');
                 }).catch(() => {
-                  if (window.WujiToast) WujiToast.show('复制失败');
+                  if (window.ZhuziToast) ZhuziToast.show('复制失败');
                 });
               } else {
-                if (window.WujiToast) WujiToast.show(text);
+                if (window.ZhuziToast) ZhuziToast.show(text);
               }
             });
           }

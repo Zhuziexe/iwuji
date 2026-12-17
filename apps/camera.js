@@ -185,7 +185,7 @@
     return `${m}:${s}`;
   }
 
-  WujiApps.register({
+  ZhuziApps.register({
     bundlename: BUNDLE,
     name: '相机',
     icon: '../assets/camera.svg',
@@ -459,7 +459,7 @@
           }
 
           async function init() {
-            if (!window.WujiFileSystem?.supported) {
+            if (!window.ZhuziFileSystem?.supported) {
               showError('文件系统不可用', '当前浏览器不支持保存照片');
               return;
             }
@@ -550,15 +550,15 @@
               const name = `photo_${Date.now()}.jpg`;
               const file = new File([blob], name, { type: 'image/jpeg' });
 
-              await WujiFileSystem.add(['Pictures'], file, { name });
+              await ZhuziFileSystem.add(['Pictures'], file, { name });
 
               window.dispatchEvent(new CustomEvent('wuji:photos-changed'));
 
               if (navigator.vibrate) { try { navigator.vibrate(20); } catch { } }
-              try { window.WujiToast?.show?.('已保存到 Pictures'); } catch { }
+              try { window.ZhuziToast?.show?.('已保存到 Pictures'); } catch { }
             } catch (e) {
               console.error('[camera] capture failed', e);
-              try { window.WujiToast?.show?.('拍照失败：' + (e?.message || '未知')); } catch { }
+              try { window.ZhuziToast?.show?.('拍照失败：' + (e?.message || '未知')); } catch { }
             } finally {
               busy = false;
               if (!disposed) shutterEl.disabled = false;
@@ -684,7 +684,7 @@
               let wroteBytes = 0;
 
               try {
-                writer = await WujiFileSystem.openWriter(['Pictures'], fileName, { overwrite: true });
+                writer = await ZhuziFileSystem.openWriter(['Pictures'], fileName, { overwrite: true });
               } catch (e) {
                 /* 浏览器不支持流式写 → 退回内存累积（小段还能用，长段会吃内存） */
                 console.warn('[camera] openWriter failed, fallback to memory', e);
@@ -716,7 +716,7 @@
 
               recorder.onerror = err => {
                 console.error('[camera] recorder error', err);
-                try { window.WujiToast?.show?.('录像出错'); } catch { }
+                try { window.ZhuziToast?.show?.('录像出错'); } catch { }
                 try { stopRecording(); } catch { }
               };
 
@@ -745,7 +745,7 @@
                     recChunks = [];
                     if (!chunks.length) throw new Error('没有录到内容');
                     const blob = new Blob(chunks, { type: containerType });
-                    await WujiFileSystem.add(['Pictures'], new File([blob], fileName, { type: containerType }), { name: fileName });
+                    await ZhuziFileSystem.add(['Pictures'], new File([blob], fileName, { type: containerType }), { name: fileName });
                     totalBytes = blob.size;
                     savedName = fileName;
                   }
@@ -754,12 +754,12 @@
 
                   const mb = totalBytes / 1048576;
                   try {
-                    window.WujiToast?.show?.(`已保存 ${mb.toFixed(1)}MB 到 Pictures`);
+                    window.ZhuziToast?.show?.(`已保存 ${mb.toFixed(1)}MB 到 Pictures`);
                   } catch { }
                 } catch (e) {
                   console.error('[camera] save video failed', e);
                   try { writer?.abort?.(); } catch { }
-                  try { window.WujiToast?.show?.('保存录像失败：' + (e?.message || '未知')); } catch { }
+                  try { window.ZhuziToast?.show?.('保存录像失败：' + (e?.message || '未知')); } catch { }
                 } finally {
                   recChunks = [];
                   recWroteBytes = 0;
@@ -801,7 +801,7 @@
 
               recMaxTimer = setTimeout(() => {
                 try {
-                  window.WujiToast?.show?.('已达单段最长 10 分钟');
+                  window.ZhuziToast?.show?.('已达单段最长 10 分钟');
                   stopRecording();
                 } catch { }
               }, MAX_REC_MS);
@@ -814,7 +814,7 @@
               busy = false;
               if (!disposed) shutterEl.disabled = false;
               try {
-                window.WujiToast?.show?.('录像失败：' + (e?.message || '未知'));
+                window.ZhuziToast?.show?.('录像失败：' + (e?.message || '未知'));
               } catch { }
             }
           }
@@ -859,7 +859,7 @@
               markEl.innerHTML = watermark ? ICON_STAMP_ON : ICON_STAMP_OFF;
               if (navigator.vibrate) { try { navigator.vibrate(8); } catch { } }
               try {
-                window.WujiToast?.show?.(watermark ? '水印已开启' : '水印已关闭');
+                window.ZhuziToast?.show?.(watermark ? '水印已开启' : '水印已关闭');
               } catch { }
             });
           }

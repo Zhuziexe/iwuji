@@ -209,7 +209,7 @@
   /* =========================================================
      注册应用
      ========================================================= */
-  WujiApps.register({
+  ZhuziApps.register({
     bundlename: BUNDLE,
     name: '天气',
     icon: '../assets/weather.svg',

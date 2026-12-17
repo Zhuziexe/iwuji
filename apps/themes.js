@@ -25,7 +25,7 @@
     return list.some(t => t.id === id);
   }
 
-  WujiApps.register({
+  ZhuziApps.register({
     bundlename: BUNDLE,
     name: '主题',
     icon: '../assets/themes.svg',
@@ -172,7 +172,7 @@
           root.querySelector('[data-mine]')?.addEventListener('click', () => {
             /* 拉起设置 → 主题页面 */
             try {
-              window.WujiAppLauncher?.open('com.openzhuzi.settings', { route: 'themes' });
+              window.ZhuziAppLauncher?.open('com.openzhuzi.settings', { route: 'themes' });
             } catch (e) { console.error(e); }
           });
           root.querySelectorAll('.theme-card').forEach(el => {
@@ -272,7 +272,7 @@
           async function refresh() {
             if (busy) return;
             const dl = await isDownloaded(theme.id);
-            const active = WujiTheme.current === theme.id;
+            const active = ZhuziTheme.current === theme.id;
             if (active) { label.textContent = '使用中'; btn.disabled = true; btn.classList.remove('is-progress'); fill.style.width = '0%'; }
             else if (dl) { label.textContent = '应用'; btn.disabled = false; btn.classList.remove('is-progress'); fill.style.width = '0%'; }
             else { label.textContent = '下载'; btn.disabled = false; btn.classList.remove('is-progress'); fill.style.width = '0%'; }
@@ -318,7 +318,7 @@
                 }
                 /* 通知“设置-主题”页刷新“我的主题”（返回设置时列表才不会是旧的） */
                 try { document.dispatchEvent(new CustomEvent('wj:themes-changed', { detail: { id: theme.id, action: 'download' } })); } catch (e) { }
-                await WujiTheme.load(theme.id);
+                await ZhuziTheme.load(theme.id);
                 busy = false;
                 refresh();
                 if (navigator.vibrate) { try { navigator.vibrate(10); } catch {} }
@@ -334,7 +334,7 @@
             }
 
             try {
-              await WujiTheme.load(theme.id);
+              await ZhuziTheme.load(theme.id);
               if (navigator.vibrate) { try { navigator.vibrate(10); } catch {} }
               refresh();
             } catch (e) { console.error('[theme] 应用失败', e); }

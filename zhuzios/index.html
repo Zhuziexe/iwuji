@@ -1773,10 +1773,10 @@
 
       OZ.registerHost({
         osEl: document.getElementById('os'),
-        openApp(bundle, params) { window.WujiWindows && window.WujiWindows.open(bundle, params || {}); },
-        closeApp(bundle) { window.WujiWindows && window.WujiWindows.close(bundle); },
+        openApp(bundle, params) { window.ZhuziWindows && window.ZhuziWindows.open(bundle, params || {}); },
+        closeApp(bundle) { window.ZhuziWindows && window.ZhuziWindows.close(bundle); },
         currentBundle() {
-          const w = window.WujiWindows && window.WujiWindows.focused && window.WujiWindows.focused();
+          const w = window.ZhuziWindows && window.ZhuziWindows.focused && window.ZhuziWindows.focused();
           return w ? w.bundle : null;
         },
       });
@@ -1829,19 +1829,19 @@
          ============================================================ */
       const AppRuntime = (() => {
         async function ensureLoaded(bundle) {
-          let app = WujiApps.get(bundle);
+          let app = ZhuziApps.get(bundle);
           if (!app) throw new Error('应用未注册: ' + bundle);
           if (app._metaOnly) {
             if (!app._src) throw new Error('缺少 src');
-            await WujiAppLoader.load(app._src, app.version);
-            app = WujiApps.get(bundle);
+            await ZhuziAppLoader.load(app._src, app.version);
+            app = ZhuziApps.get(bundle);
           }
           if (!app || app._metaOnly) throw new Error('加载失败: ' + bundle);
           return app;
         }
 
         function mount(bundle, hostEl, params, opts = {}) {
-          const app = WujiApps.get(bundle);
+          const app = ZhuziApps.get(bundle);
           if (!app) throw new Error('应用不存在: ' + bundle);
 
           hostEl.innerHTML = '';
@@ -1879,7 +1879,7 @@
           navHost.style.cssText = 'position:absolute;inset:0;overflow:hidden;';
           shadow.appendChild(navHost);
 
-          const nav = new WujiNavigation({ host: navHost, routes: app.routes || {} });
+          const nav = new ZhuziNavigation({ host: navHost, routes: app.routes || {} });
           // #5 页面级 IME：任意路由切换都收起输入法（zhuzios 无 WJ_IME，这里做防御性判空）。
           if (window.WJ_IME) nav.onChange(() => window.WJ_IME.hide());
 
@@ -1917,8 +1917,8 @@
             },
             destroy() {
               try { nav.destroy(); } catch { }
-              try { WujiDialog.closeByBundle?.(bundle); } catch { }
-              try { WujiOverlay.closeAll(); } catch { }
+              try { ZhuziDialog.closeByBundle?.(bundle); } catch { }
+              try { ZhuziOverlay.closeAll(); } catch { }
               hostEl.innerHTML = '';
             },
           };
@@ -1930,7 +1930,7 @@
       /* ============================================================
          窗口管理器
          ============================================================ */
-      const WujiWindows = (() => {
+      const ZhuziWindows = (() => {
         const wins = [];
         let zTop = 100;
         let seq = 0;
@@ -1941,7 +1941,7 @@
         const MIN_W = 320, MIN_H = 220;
 
         /* ★ 通知应用：承载它的窗口尺寸变了（拖拽缩放 / 最大化 / 初次打开）。
-           走 WujiApps.notifyResize → 应用对象的 onResize 钩子。 */
+           走 ZhuziApps.notifyResize → 应用对象的 onResize 钩子。 */
         function notifyResize(win) {
           if (!win || !win.bodyEl) return;
           const detail = {
@@ -1950,7 +1950,7 @@
             height: win.bodyEl.clientHeight,
             source: 'zhuzios',
           };
-          try { WujiApps.notifyResize?.(win.bundle, detail); } catch { }
+          try { ZhuziApps.notifyResize?.(win.bundle, detail); } catch { }
         }
 
         /* 卸载应用代码：降级回 meta + 清 loader 缓存。
@@ -1959,12 +1959,12 @@
         function unloadAppCode(bundle) {
           if (!bundle) return;
           /* 常驻应用（电话）不卸载、不清缓存，保持来电监听常驻 */
-          if (WujiApps.isPersistent?.(bundle)) return;
-          const app = WujiApps.get(bundle);
-          const src = app?._src || WujiAppInstaller?.get?.(bundle)?.src || `idb://${bundle}`;
+          if (ZhuziApps.isPersistent?.(bundle)) return;
+          const app = ZhuziApps.get(bundle);
+          const src = app?._src || ZhuziAppInstaller?.get?.(bundle)?.src || `idb://${bundle}`;
           /* noBump：URL 保持稳定，内置应用走 HTTP 缓存、市场应用走 IDB */
-          try { WujiAppLoader.invalidate(src, { noBump: true }); } catch { }
-          try { WujiApps.unload?.(bundle); } catch { }
+          try { ZhuziAppLoader.invalidate(src, { noBump: true }); } catch { }
+          try { ZhuziApps.unload?.(bundle); } catch { }
         }
 
         function bindResize(win) {
@@ -2094,9 +2094,9 @@
           } catch (e) {
             console.error('[open]', bundle, e);
 
-            const rec = window.WujiAppInstaller?.get?.(bundle);
-            if (rec && !WujiApps.deviceAllowed(rec)) {
-              try { WujiToast?.show?.(`该应用仅支持在iWuji上使用`); } catch { }
+            const rec = window.ZhuziAppInstaller?.get?.(bundle);
+            if (rec && !ZhuziApps.deviceAllowed(rec)) {
+              try { ZhuziToast?.show?.(`该应用仅支持在iWuji上使用`); } catch { }
             }
             return null;
           }
@@ -2198,8 +2198,8 @@
           const backBtn = el.querySelector('.pc-win__back');
           backBtn.addEventListener('click', () => {
             /* 返回优先关闭本窗口的弹窗 */
-            if (window.WujiDialog?.isOpenFor?.(win.bundle)) {
-              try { window.WujiDialog.dismissBySwipe(win.bundle); } catch { }
+            if (window.ZhuziDialog?.isOpenFor?.(win.bundle)) {
+              try { window.ZhuziDialog.dismissBySwipe(win.bundle); } catch { }
               return;
             }
             if (win.instance.nav.depth > 1) win.instance.nav.back();
@@ -2231,10 +2231,10 @@
             updateTaskItem(w);
             /* ★ 失焦 → background，获焦 → foreground（每个窗口独立收发） */
             if (hadFocus && !isFocus && !w.minimized) {
-              try { window.WujiLife?.notifyBackground?.(w.bundle); } catch { }
+              try { window.ZhuziLife?.notifyBackground?.(w.bundle); } catch { }
             }
             if (isFocus && !hadFocus) {
-              try { window.WujiLife?.notifyForeground?.(w.bundle); } catch { }
+              try { window.ZhuziLife?.notifyForeground?.(w.bundle); } catch { }
             }
           });
         }
@@ -2245,18 +2245,18 @@
           wins.splice(i, 1);
 
           /* ★ 窗口关闭 = 应用退出：先 background（此时 DOM 还在），再销毁 */
-          try { window.WujiLife?.notifyBackground?.(win.bundle); } catch { }
+          try { window.ZhuziLife?.notifyBackground?.(win.bundle); } catch { }
           try { win._offNav?.(); } catch { }
           try { win._cleanupGesture?.(); } catch { }
           try { win.instance.destroy(); } catch { }
           win.el.remove();
           removeTaskItem(win);
-          try { window.WujiLife?.kill?.(win.bundle); } catch { }
+          try { window.ZhuziLife?.kill?.(win.bundle); } catch { }
 
           /* ★ 单实例：关窗即应用退出 → 先跑 onShutdown 清模块级副作用，
              再降级回 meta + 清 loader 缓存释放内存。
              重新打开时 AppRuntime.ensureLoaded() 会从 IDB 重新注入执行。 */
-          try { WujiApps.shutdownOne?.(win.bundle); } catch { }
+          try { ZhuziApps.shutdownOne?.(win.bundle); } catch { }
           unloadAppCode(win.bundle);
 
           const next = wins
@@ -2272,7 +2272,7 @@
           win.el.classList.remove('is-focused');
           updateTaskItem(win);
           /* ★ 最小化 = 退到后台 */
-          try { window.WujiLife?.notifyBackground?.(win.bundle); } catch { }
+          try { window.ZhuziLife?.notifyBackground?.(win.bundle); } catch { }
           const next = wins
             .filter(w => !w.minimized)
             .sort((a, b) => +b.el.style.zIndex - +a.el.style.zIndex)[0];
@@ -2366,8 +2366,8 @@
             if (!e.altKey || e.key !== 'ArrowLeft') return;
             if (!win.el.classList.contains('is-focused')) return;
             /* 返回优先关闭本窗口的弹窗 */
-            if (window.WujiDialog?.isOpenFor?.(win.bundle)) {
-              try { window.WujiDialog.dismissBySwipe(win.bundle); } catch { }
+            if (window.ZhuziDialog?.isOpenFor?.(win.bundle)) {
+              try { window.ZhuziDialog.dismissBySwipe(win.bundle); } catch { }
               e.preventDefault();
               return;
             }
@@ -2395,14 +2395,14 @@
           list: () => wins.slice(),
         };
       })();
-      window.WujiWindows = WujiWindows;
+      window.ZhuziWindows = ZhuziWindows;
 
       /* ============================================================
-         全局音频：与 wujios 的 window.WujiAudio 保持一致。
+         全局音频：与 wujios 的 window.ZhuziAudio 保持一致。
          电话铃声 / 计时器闹铃都通过它取 AudioContext，缺了在 PC 上就没声音。
          浏览器要求实时播放需用户手势解锁，这里挂首次交互自动解锁。
          ============================================================ */
-      window.WujiAudio = (() => {
+      window.ZhuziAudio = (() => {
         let ctx = null;
 
         function get() {
@@ -2447,8 +2447,8 @@
 
       /* 注入 installer：更新/卸载前先杀掉运行中的窗口，避免换脚本后残留 */
       try {
-        window.WujiAppInstaller?.setRunningAppCloser?.(
-          bundle => window.WujiWindows?.closeRunning?.(bundle)
+        window.ZhuziAppInstaller?.setRunningAppCloser?.(
+          bundle => window.ZhuziWindows?.closeRunning?.(bundle)
         );
       } catch { }
 
@@ -2456,15 +2456,15 @@
          单实例应用 -> 同 bundle 只有一个窗口，弹窗只在该窗口内居中；
          最小化/失焦时随窗口隐藏，恢复时仍在。 */
       try {
-        window.WujiDialog?.setHostProvider?.(bundle => {
+        window.ZhuziDialog?.setHostProvider?.(bundle => {
           /* ★ 未传 bundlename = 系统级全屏弹窗（不挂应用窗口）；
              传了 bundlename 才挂进对应应用窗口的 ShadowRoot。 */
           const b = bundle;
           if (!b) return null;
-          /* ★ 用公开 API WujiWindows.list()：wins 是 WujiWindows IIFE 内的
+          /* ★ 用公开 API ZhuziWindows.list()：wins 是 ZhuziWindows IIFE 内的
              私有变量，在这里直接引用会抛 ReferenceError 被 dialog.js 吞掉，
              导致每次都回退到全屏 fallback host。 */
-          const win = window.WujiWindows?.list?.().find(w => w.bundle === b);
+          const win = window.ZhuziWindows?.list?.().find(w => w.bundle === b);
           /* win.bodyEl 自身就是 shadow host（mount 时给它 attach 了 ShadowRoot） */
           if (win && win.bodyEl && win.bodyEl.shadowRoot) {
             return { root: win.bodyEl.shadowRoot, bundle: b };
@@ -2473,17 +2473,17 @@
         });
       } catch { }
 
-      window.WujiAppLauncher = {
+      window.ZhuziAppLauncher = {
         open(bundle, params) {
-          WujiWindows.open(bundle, params || {});
+          ZhuziWindows.open(bundle, params || {});
         },
         getCurrentBundle() {
-          const f = WujiWindows.list().find(w => w.el.classList.contains('is-focused'));
+          const f = ZhuziWindows.list().find(w => w.el.classList.contains('is-focused'));
           return f ? f.bundle : null;
         },
         close() {
-          const f = WujiWindows.list().find(w => w.el.classList.contains('is-focused'));
-          if (f) WujiWindows.close(f);
+          const f = ZhuziWindows.list().find(w => w.el.classList.contains('is-focused'));
+          if (f) ZhuziWindows.close(f);
         },
       };
 
@@ -2494,7 +2494,7 @@
         const footerEl = menu.querySelector('.pc-start-menu__footer');
 
         function render() {
-          const apps = WujiApps.visible().slice().sort((a, b) => {
+          const apps = ZhuziApps.visible().slice().sort((a, b) => {
             const an = a.name || a.bundlename;
             const bn = b.name || b.bundlename;
             return an.localeCompare(bn, 'zh-Hans-CN');
@@ -2518,7 +2518,7 @@
             el.addEventListener('click', () => {
               const bundle = el.dataset.bundle;
               close();
-              WujiWindows.open(bundle);
+              ZhuziWindows.open(bundle);
             });
           });
         }
@@ -2702,12 +2702,12 @@
         }
 
         function closeAllUI() {
-          try { WujiWindows.list().forEach(w => WujiWindows.close(w)); } catch { }
+          try { ZhuziWindows.list().forEach(w => ZhuziWindows.close(w)); } catch { }
           try { StartMenu.close(); } catch { }
           try { Flyout.close(); } catch { }
-          try { WujiDialog?.close?.(); } catch { }
-          try { WujiOverlay?.closeAll?.(); } catch { }
-          try { WujiNotification?.hideBanner?.(); } catch { }
+          try { ZhuziDialog?.close?.(); } catch { }
+          try { ZhuziOverlay?.closeAll?.(); } catch { }
+          try { ZhuziNotification?.hideBanner?.(); } catch { }
         }
 
         async function shutdown() {
@@ -2720,7 +2720,7 @@
 
           await new Promise(r => setTimeout(r, 1600));
 
-          try { WujiApps.shutdown(); } catch (e) { console.warn('[shutdown]', e); }
+          try { ZhuziApps.shutdown(); } catch (e) { console.warn('[shutdown]', e); }
 
           setOverlay('已关机 · 点击屏幕开机', { off: true });
           state = 'off';
@@ -2734,7 +2734,7 @@
           closeAllUI();
           setOverlay('正在重启…', { spinner: true });
 
-          try { WujiApps.shutdown(); } catch (e) { console.warn('[restart]', e); }
+          try { ZhuziApps.shutdown(); } catch (e) { console.warn('[restart]', e); }
 
           await new Promise(r => setTimeout(r, 1200));
 
@@ -2830,10 +2830,10 @@
 
         /* ---------- 通知列表 ---------- */
         function renderNotifications() {
-          const list = WujiNotification.all() || [];
+          const list = ZhuziNotification.all() || [];
 
           ncListEl.innerHTML = list.map(n => {
-            const app = WujiApps.get(n.bundlename);
+            const app = ZhuziApps.get(n.bundlename);
             const icon = app && app.icon ? app.icon : '';
             const d = new Date(n.time || Date.now());
             const time =
@@ -2946,11 +2946,11 @@
 
             const bundle = removeBtn.dataset.bundle;
             const idStr = removeBtn.dataset.remove;
-            const rec = (WujiNotification.all() || [])
+            const rec = (ZhuziNotification.all() || [])
               .find(n => n.bundlename === bundle && String(n.id) === idStr);
 
             try {
-              WujiNotification.unpublish({
+              ZhuziNotification.unpublish({
                 bundlename: bundle,
                 id: rec ? rec.id : idStr,
               });
@@ -2965,24 +2965,24 @@
 
           const bundle = item.dataset.bundle;
           const id = item.dataset.id;
-          const rec = (WujiNotification.all() || [])
+          const rec = (ZhuziNotification.all() || [])
             .find(n => n.bundlename === bundle && String(n.id) === String(id));
 
           closePanel();
           try {
-            WujiNotification.unpublish({
+            ZhuziNotification.unpublish({
               bundlename: bundle,
               id: rec ? rec.id : id,
             });
           } catch { }
 
-          if (bundle && WujiApps.get(bundle)) {
-            WujiWindows.open(bundle, (rec && rec.clickparams) || {});
+          if (bundle && ZhuziApps.get(bundle)) {
+            ZhuziWindows.open(bundle, (rec && rec.clickparams) || {});
           }
         });
 
         ncClearBtn.addEventListener('click', () => {
-          try { WujiNotification.clearAll(); } catch { }
+          try { ZhuziNotification.clearAll(); } catch { }
           renderNotifications();
         });
 
@@ -2991,7 +2991,7 @@
         syncControls();
         /* 启动时即同步一次红点（面板未打开时 renderNotifications 不会被调用） */
         try {
-          const unread = (WujiNotification.all() || []).length > 0;
+          const unread = (ZhuziNotification.all() || []).length > 0;
           clockBtn.classList.toggle('has-unread', unread);
         } catch { }
 
@@ -3005,7 +3005,7 @@
             /* 面板没打开时也要刷新红点 */
             else {
               try {
-                const list = WujiNotification.all() || [];
+                const list = ZhuziNotification.all() || [];
                 clockBtn.classList.toggle('has-unread', list.length > 0);
               } catch { }
             }
@@ -3018,12 +3018,12 @@
          ============================================================ */
       const osEl = document.getElementById('os');
       try {
-        WujiNotification.init({
+        ZhuziNotification.init({
           osEl,
-          openApp: (bundle, params) => WujiWindows.open(bundle, params || {}),
+          openApp: (bundle, params) => ZhuziWindows.open(bundle, params || {}),
           bannerInteractive: false,          // ★ 右下角固定横幅：无手势
         });
-        WujiNotification.onChange(() => Flyout.onNotificationsChanged());
+        ZhuziNotification.onChange(() => Flyout.onNotificationsChanged());
       } catch (e) { console.warn('[notification]', e); }
 
       (async () => {
@@ -3031,14 +3031,14 @@
         const startAt = performance.now();
 
         try {
-          if (window.WujiTheme) WujiTheme.init();
-          else console.warn('[boot] WujiTheme 未加载，跳过主题初始化');
+          if (window.ZhuziTheme) ZhuziTheme.init();
+          else console.warn('[boot] ZhuziTheme 未加载，跳过主题初始化');
         } catch (e) { console.warn('[theme]', e); }
 
         /* registerMeta 内部已按 devices 过滤 */
-        BUILTIN_APPS.forEach(meta => WujiApps.registerMeta(meta, 'builtin'));
+        BUILTIN_APPS.forEach(meta => ZhuziApps.registerMeta(meta, 'builtin'));
 
-        try { await WujiAppInstaller.restore(); }
+        try { await ZhuziAppInstaller.restore(); }
         catch (e) { console.warn('[boot] restore failed', e); }
 
         /* ★ 静默更新所有市场应用（开机阶段，失败不影响启动） */
@@ -3052,20 +3052,20 @@
           } catch (e) { console.warn('[update] 获取市场失败', e); return 0; }
 
           const installed = new Set(
-            (WujiAppInstaller.list() || []).map(a => a && a.bundle).filter(Boolean)
+            (ZhuziAppInstaller.list() || []).map(a => a && a.bundle).filter(Boolean)
           );
           let okCount = 0;
           for (const m of market) {
             if (!m || !m.bundle || !installed.has(m.bundle)) continue;
-            if (!WujiApps.deviceAllowed(m)) continue;
-            const local = WujiAppInstaller.get(m.bundle);
-            if (!local || !WujiApps.deviceAllowed(local)) continue;
+            if (!ZhuziApps.deviceAllowed(m)) continue;
+            const local = ZhuziAppInstaller.get(m.bundle);
+            if (!local || !ZhuziApps.deviceAllowed(local)) continue;
             let cmp = 0;
-            try { cmp = WujiAppInstaller.cmpVer(local.version, m.version); }
+            try { cmp = ZhuziAppInstaller.cmpVer(local.version, m.version); }
             catch { cmp = String(local.version) === String(m.version) ? 0 : -1; }
             if (cmp >= 0) continue;
             try {
-              const r = await WujiAppInstaller.install({
+              const r = await ZhuziAppInstaller.install({
                 bundle: m.bundle, name: m.name, icon: (window.OpenZhuzi && window.OpenZhuzi.resolve) ? window.OpenZhuzi.resolve(m.icon || '') : m.icon,
                 version: m.version, author: m.author, description: m.description,
                 src: m.src, devices: m.devices || m.platforms || local.devices || local.platforms || null,
@@ -3076,16 +3076,33 @@
           return okCount;
         }
 
-        const OS_VERSION = '2.0.110';
+        /* 开机版本门禁（均「不含」边界值）：
+           - lastbootversion >= 2.0.121 → 已是最新，跳过更新
+           - lastbootversion <  2.0.121 → 触发市场应用全部更新
+           - lastbootversion <  2.0.101 → 迁移流程已在 restore()（页面初始化阶段）
+             按 < 2.0.101 门禁先行执行；这里照常触发市场应用更新
+           - 无 lastbootversion（全新安装）→ 视为最新，直接写入 2.0.121 */
+        const OS_VERSION = '2.0.121';
+        const MIGRATE_VERSION = '2.0.101';
+        function verLt(a, b) {
+          try { return ZhuziAppInstaller.cmpVer(a, b) < 0; }
+          catch { return String(a) !== String(b); }
+        }
         try {
           const lastVersion = Store.get('zhuzios.lastbootversion', null);
-          if (lastVersion !== OS_VERSION) {
+          const needUpdate = lastVersion !== null && verLt(lastVersion, OS_VERSION);
+          if (needUpdate) {
+            if (verLt(lastVersion, MIGRATE_VERSION)) {
+              console.log('[update] 旧版本 ' + lastVersion + ' < ' + MIGRATE_VERSION + '，已执行迁移并更新市场应用');
+            }
             const bootTag = document.querySelector('.pc-boot__tag');
             if (bootTag) bootTag.innerHTML = '-系统更新中-<br><span>' + OS_VERSION + '</span>';
             const updated = await silentUpdateMarketApps();
             console.log('[update] 已静默更新 ' + updated + ' 个市场应用');
             Store.set('zhuzios.lastbootversion', OS_VERSION);
             if (bootTag) bootTag.innerHTML = '-Powered by-<br><span>OpenZhuzi</span>';
+          } else if (lastVersion === null) {
+            Store.set('zhuzios.lastbootversion', OS_VERSION);
           }
         } catch (e) { console.warn('[update] 开机更新检查失败', e); }
 
@@ -3094,10 +3111,10 @@
            zhuzios(pc) 上必须按设备过滤，否则白白注入一个会被拒绝注册的应用。 */
         await Promise.allSettled(
           BUILTIN_APPS
-            .filter(m => WujiApps.isPersistent?.(m.bundlename) && WujiApps.deviceAllowed(m))
-            .map(m => m.src ? WujiAppLoader.load(m.src, m.version) : Promise.resolve())
+            .filter(m => ZhuziApps.isPersistent?.(m.bundlename) && ZhuziApps.deviceAllowed(m))
+            .map(m => m.src ? ZhuziAppLoader.load(m.src, m.version) : Promise.resolve())
         );
-        try { WujiApps.boot(); }
+        try { ZhuziApps.boot(); }
         catch (e) { console.warn('[boot]', e); }
 
         const wait = Math.max(0, BOOT_MIN_MS - (performance.now() - startAt));
@@ -3114,7 +3131,7 @@
       })();
 
       window.addEventListener('beforeunload', () => {
-        try { WujiApps.shutdown(); } catch { }
+        try { ZhuziApps.shutdown(); } catch { }
       });
     })();
   </script>

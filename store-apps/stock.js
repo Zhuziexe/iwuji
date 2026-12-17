@@ -533,7 +533,7 @@
     measureAndShrink(el);
   }
 
-  WujiApps.registerInstalled({
+  ZhuziApps.registerInstalled({
     bundlename: BUNDLE,
     name: '吴际财富',
     icon: './assets/stock.svg',

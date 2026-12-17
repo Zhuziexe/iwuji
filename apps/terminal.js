@@ -1,7 +1,7 @@
 (() => {
   const BUNDLE = 'com.openzhuzi.terminal';
 
-  WujiApps.register({
+  ZhuziApps.register({
     bundlename: BUNDLE,
     name: '终端',
     icon: '../assets/terminal.svg',
@@ -36,7 +36,7 @@
         },
 
         mount(root) {
-          const fs = window.WujiFileSystem;
+          const fs = window.ZhuziFileSystem;
           const fsOk = !!(fs && fs.supported);
 
           const ta = root.querySelector('.nb-shell__area');
@@ -212,27 +212,27 @@
           function cmdDate() { out(new Date().toLocaleString()); }
 
           function cmdTasklist() {
-            const list = (window.WujiWindows?.list?.() || []);
+            const list = (window.ZhuziWindows?.list?.() || []);
             if (!list.length) return out('没有正在运行的应用');
             for (const w of list) {
-              const app = window.WujiApps?.get?.(w.bundle);
+              const app = window.ZhuziApps?.get?.(w.bundle);
               out(`${String(w.id).padEnd(6)} ${w.bundle.padEnd(22)} ${(app && app.name) || w.bundle}`);
             }
           }
           function cmdTaskkill(arg) {
             const t = unquote(arg || '');
             if (!t) return out('用法: taskkill <PID|包名>');
-            const list = (window.WujiWindows?.list?.() || []);
+            const list = (window.ZhuziWindows?.list?.() || []);
             const pid = parseInt(t, 10);
             const w = isNaN(pid) ? list.find(x => x.bundle === t && x.bundle !== BUNDLE) : list.find(x => x.id === pid);
             if (!w) return out(`未找到运行中的应用:"${t}"`);
-            try { WujiWindows.close(w); } catch { }
+            try { ZhuziWindows.close(w); } catch { }
             out(`已停止: ${w.bundle}`);
           }
           function cmdExit() {
-            const w = (window.WujiWindows?.list?.() || []).find(x => x.bundle === BUNDLE);
-            if (w) { try { WujiWindows.close(w); } catch { } }
-            else if (typeof WujiAppLauncher?.close === 'function') WujiAppLauncher.close();
+            const w = (window.ZhuziWindows?.list?.() || []).find(x => x.bundle === BUNDLE);
+            if (w) { try { ZhuziWindows.close(w); } catch { } }
+            else if (typeof ZhuziAppLauncher?.close === 'function') ZhuziAppLauncher.close();
           }
 
           // 手写四则运算求值器（不使用 eval）
@@ -272,21 +272,21 @@
             if (!sub) return out('用法: bm open|force-stop|uninstall <包名>');
             if (sub === 'open') {
               if (!bundle) return out('用法: bm open <包名>');
-              if (window.WujiApps && !WujiApps.has(bundle)) return out(`未找到应用:"${bundle}"`);
-              if (typeof WujiAppLauncher?.open === 'function') WujiAppLauncher.open(bundle);
+              if (window.ZhuziApps && !ZhuziApps.has(bundle)) return out(`未找到应用:"${bundle}"`);
+              if (typeof ZhuziAppLauncher?.open === 'function') ZhuziAppLauncher.open(bundle);
               out(`打开应用: ${bundle}`);
             } else if (sub === 'force-stop') {
               if (!bundle) return out('用法: bm force-stop <包名>');
-              const w = (window.WujiWindows?.list?.() || []).find(x => x.bundle === bundle && x.bundle !== BUNDLE);
+              const w = (window.ZhuziWindows?.list?.() || []).find(x => x.bundle === bundle && x.bundle !== BUNDLE);
               if (!w) return out(`未找到运行中的应用:"${bundle}"`);
-              try { WujiWindows.close(w); } catch { }
+              try { ZhuziWindows.close(w); } catch { }
               out(`已停止: ${bundle}`);
             } else if (sub === 'uninstall') {
               if (!bundle) return out('用法: bm uninstall <包名>');
-              if (!window.WujiApps || !WujiApps.has(bundle)) return out(`未找到应用:"${bundle}"`);
-              if (!WujiApps.isInstalled(bundle)) return out(`系统应用无法卸载: ${bundle}`);
-              if (typeof WujiAppInstaller?.uninstall !== 'function') return out('bm: 无法卸载');
-              await WujiAppInstaller.uninstall(bundle);
+              if (!window.ZhuziApps || !ZhuziApps.has(bundle)) return out(`未找到应用:"${bundle}"`);
+              if (!ZhuziApps.isInstalled(bundle)) return out(`系统应用无法卸载: ${bundle}`);
+              if (typeof ZhuziAppInstaller?.uninstall !== 'function') return out('bm: 无法卸载');
+              await ZhuziAppInstaller.uninstall(bundle);
               out(`已卸载: ${bundle}`);
             } else out(`未知 bm 子命令: ${sub}`);
           }

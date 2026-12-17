@@ -45,7 +45,7 @@
     await getDB().set('data', data);
   }
 
-  WujiApps.registerInstalled({
+  ZhuziApps.registerInstalled({
     bundlename: BUNDLE,
     name: '每日喝水',
     icon: './assets/dailywater.svg',

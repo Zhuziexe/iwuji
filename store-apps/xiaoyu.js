@@ -5,7 +5,7 @@
      架构约定：
        - 模块级只放「常量 + 纯函数」，没有任何可变状态（let / 单例 state）。
        - 所有可变数据放进「应用会话 session」，它挂在每次打开应用时
-         新建的 WujiNavigation 实例上（见 wujios.html openApp）。
+         新建的 ZhuziNavigation 实例上（见 wujios.html openApp）。
          应用关闭 → nav 被 destroy/丢弃 → session 随之回收。
        - 持久化仍只走 AppStorage（OS 只提供存储，留存逻辑在应用内）。
      ========================================================= */
@@ -592,7 +592,7 @@
         }
 
         async function onBuyBait() {
-          const res = await window.WujiDialog.show({
+          const res = await window.ZhuziDialog.show({
             bundlename: BUNDLE,
             title: '兑换鱼饵',
             content: '是否用 5 个金币兑换 1 个鱼饵？',
@@ -600,14 +600,14 @@
           });
           if (res !== '兑换') return;
           if (S.state.coins < 5) {
-            try { WujiToast.show('金币不够啦～去签到领小鱼币吧'); } catch { }
+            try { ZhuziToast.show('金币不够啦～去签到领小鱼币吧'); } catch { }
             return;
           }
           S.state.coins -= 5;
           S.state.bait += 1;
           await S.save();
           refreshHeader();
-          try { WujiToast.show('兑换成功：鱼饵 +1'); } catch { }
+          try { ZhuziToast.show('兑换成功：鱼饵 +1'); } catch { }
         }
 
         function showCatch(c) {
@@ -637,7 +637,7 @@
         async function onFish() {
           if (busy) return;
           if (S.state.bait <= 0) {
-            try { WujiToast.show('鱼饵用完啦，点 + 用金币兑换'); } catch { }
+            try { ZhuziToast.show('鱼饵用完啦，点 + 用金币兑换'); } catch { }
             return;
           }
           busy = true;
@@ -728,7 +728,7 @@
           const sellable = S.state.fish.filter(f => f.id !== S.state.likedId);
           if (!sellable.length) return;
           const total = sellable.reduce((s, f) => s + valueOfFish(f), 0);
-          const res = await window.WujiDialog.show({
+          const res = await window.ZhuziDialog.show({
             bundlename: BUNDLE,
             title: '一键卖出',
             content: `卖出 ${sellable.length} 条小鱼，共得 ${total} 小鱼币？\n（喜欢的那只不会被卖掉）`,
@@ -736,7 +736,7 @@
           });
           if (res !== '卖出') return;
           const result = await sellMany(S, sellable.map(f => f.id));
-          try { WujiToast.show(`卖出 ${result.count} 条，+${result.total} 小鱼币`); } catch { }
+          try { ZhuziToast.show(`卖出 ${result.count} 条，+${result.total} 小鱼币`); } catch { }
           S.scroll.all = 0;
           root.innerHTML = routes.all.render(ctx);
           routes.all.mount(root, ctx);
@@ -798,7 +798,7 @@
           star.classList.toggle('is-on', on);
           star.setAttribute('aria-label', on ? '取消喜欢' : '喜欢');
           syncSellBtn();
-          try { WujiToast.show(on ? '已设为喜欢的小鱼 ⭐' : '已取消喜欢'); } catch { }
+          try { ZhuziToast.show(on ? '已设为喜欢的小鱼 ⭐' : '已取消喜欢'); } catch { }
           if (navigator.vibrate) { try { navigator.vibrate(8); } catch { } }
         });
 
@@ -806,9 +806,9 @@
           const id = ctx.data.id;
           const f = S.state.fish.find(x => x.id === id);
           if (!f) return;
-          if (f.id === S.state.likedId) { try { WujiToast.show('取消喜欢后才能卖哦'); } catch { } return; }
+          if (f.id === S.state.likedId) { try { ZhuziToast.show('取消喜欢后才能卖哦'); } catch { } return; }
           const val = valueOfFish(f);
-          const res = await window.WujiDialog.show({
+          const res = await window.ZhuziDialog.show({
             bundlename: BUNDLE,
             title: '卖出小鱼',
             content: `卖出这条${findFish(f.species)?.name || '小鱼'}（${qualityOf(f.quality).label}），得 ${val} 小鱼币？`,
@@ -817,7 +817,7 @@
           if (res !== '卖出') return;
           const r = await sellFish(S, id);
           if (!r.ok) return;
-          try { WujiToast.show(`卖出成功，+${r.value} 小鱼币`); } catch { }
+          try { ZhuziToast.show(`卖出成功，+${r.value} 小鱼币`); } catch { }
           ctx.pop();
         });
       },
@@ -984,7 +984,7 @@
             ctx.repaint();
             const coinEl = root.querySelector('.xy-coin span');
             if (coinEl) coinEl.textContent = S.state.coins;
-            try { WujiToast.show('签到成功：小鱼币 +15 🎉'); } catch { }
+            try { ZhuziToast.show('签到成功：小鱼币 +15 🎉'); } catch { }
           });
         }
 
@@ -1000,7 +1000,7 @@
             ctx.repaint();
             const coinEl = root.querySelector('.xy-coin span');
             if (coinEl) coinEl.textContent = S.state.coins;
-            try { WujiToast.show(`领取成功：小鱼币 +${slot.coins} 🎉`); } catch { }
+            try { ZhuziToast.show(`领取成功：小鱼币 +${slot.coins} 🎉`); } catch { }
           });
         });
       },
@@ -1069,7 +1069,7 @@
   const wrappedRoutes = {};
   Object.keys(routes).forEach(k => { wrappedRoutes[k] = wrap(routes[k]); });
 
-  WujiApps.registerInstalled({
+  ZhuziApps.registerInstalled({
     bundlename: BUNDLE,
     name: '杨梅小鱼',
     icon: './assets/xiaoyu.svg',

@@ -4,7 +4,7 @@
 
 > A zero-dependency, purely front-end **web-based mobile OS (WujiOS)** and **web-based desktop OS (ZhuziOS)**. Just open it in a browser: a realistic phone shell, home screen, Notification & Control Center, themes, file manager, app store, and 40+ mini apps. You can also write and install your own apps (an app is just a JS file).
 
-Written in plain **HTML / CSS / JavaScript** — no build step, no `node_modules`, no framework. Every app is an ordinary `.js` file registered via `WujiApps.register({...})`.
+Written in plain **HTML / CSS / JavaScript** — no build step, no `node_modules`, no framework. Every app is an ordinary `.js` file registered via `ZhuziApps.register({...})`.
 
 
 
@@ -69,10 +69,10 @@ Then open <http://localhost:8080/> in your browser.
 
 ## Writing an App
 
-An app is just a JS file that calls `WujiApps.register()`. Write it by hand:
+An app is just a JS file that calls `ZhuziApps.register()`. Write it by hand:
 
 ```js
-WujiApps.register({
+ZhuziApps.register({
   bundlename: 'com.example.helloworld',
   name: 'Hello World',
   icon: './assets/app.svg',

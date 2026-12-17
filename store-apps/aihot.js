@@ -76,7 +76,7 @@
     }
   }
 
-  WujiApps.registerInstalled({
+  ZhuziApps.registerInstalled({
     bundlename: BUNDLE,
     name: 'AI新闻',
     icon: './assets/aihot.svg',

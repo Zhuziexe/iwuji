@@ -1,4 +1,4 @@
-WujiApps.register({
+ZhuziApps.register({
   bundlename: 'com.openzhuzi.zhuzigallery',
   name: '应用市场',
   icon: '../assets/zhuzigallery.svg',
@@ -286,7 +286,7 @@ WujiApps.register({
         const listEl = root.querySelector('#marketList');
 
         const deviceLabel = list => {
-          const D = window.WujiDevices;
+          const D = window.ZhuziDevices;
           const d = D?.normalizeDevices
             ? D.normalizeDevices({ devices: list })
             : list;
@@ -299,7 +299,7 @@ WujiApps.register({
           if (!Array.isArray(list) || !list.length) return 0;
 
           const byBundle = new Map(marketApps.map(a => [a.bundle, a]));
-          const pick = o => window.WujiDevices?.normalizeDevices?.(o)
+          const pick = o => window.ZhuziDevices?.normalizeDevices?.(o)
             || (Array.isArray(o?.devices) && o.devices.length ? o.devices : null);
           let changed = 0;
 
@@ -329,29 +329,29 @@ WujiApps.register({
             Store.set('installedApps', list);
             for (const rec of list) {
               if (!rec.devices) continue;
-              if (WujiApps.deviceAllowed(rec)) continue;
-              if (WujiApps.isInstalled(rec.bundle)) {
-                try { WujiApps.unregister(rec.bundle); } catch { }
+              if (ZhuziApps.deviceAllowed(rec)) continue;
+              if (ZhuziApps.isInstalled(rec.bundle)) {
+                try { ZhuziApps.unregister(rec.bundle); } catch { }
               }
             }
           }
           return changed;
         };
         const getAppState = (app) => {
-          const platformApplicable = WujiApps.deviceAllowed(app);
+          const platformApplicable = ZhuziApps.deviceAllowed(app);
 
-          const rec = WujiAppInstaller.get(app.bundle);
+          const rec = ZhuziAppInstaller.get(app.bundle);
           const recordApplicable = rec
-            ? WujiApps.deviceAllowed(rec)
+            ? ZhuziApps.deviceAllowed(rec)
             : platformApplicable;
 
           const inRegistry =
-            WujiApps.has(app.bundle) && WujiApps.isInstalled(app.bundle);
+            ZhuziApps.has(app.bundle) && ZhuziApps.isInstalled(app.bundle);
 
           const norm = v => String(v == null ? '' : v).trim();
           const localVersion = norm(
             (rec && rec.version) ||
-            (inRegistry && WujiApps.get(app.bundle)?.version) ||
+            (inRegistry && ZhuziApps.get(app.bundle)?.version) ||
             ''
           );
           const marketVersion = norm(app.version);
@@ -359,7 +359,7 @@ WujiApps.register({
           let hasUpdate = false;
           if (rec && localVersion && marketVersion) {
             try {
-              hasUpdate = WujiAppInstaller.cmpVer(localVersion, marketVersion) < 0;
+              hasUpdate = ZhuziAppInstaller.cmpVer(localVersion, marketVersion) < 0;
             } catch {
               hasUpdate = localVersion !== marketVersion;
             }
@@ -470,7 +470,7 @@ WujiApps.register({
         }
         loadApps();
 
-        const off = WujiApps.on(evt => {
+        const off = ZhuziApps.on(evt => {
           if (evt.type !== 'registered' && evt.type !== 'unregistered') return;
           if (!root.isConnected) {
             off();
@@ -497,7 +497,7 @@ WujiApps.register({
           return `<div class="market-page"><div class="market-scroll"><div class="market-empty">应用不存在</div></div></div>`;
         }
 
-        const D = window.WujiDevices;
+        const D = window.ZhuziDevices;
         const deviceIds = D?.normalizeDevices?.(app)
           || (Array.isArray(app.devices) && app.devices.length ? app.devices : null);
         const deviceNames = deviceIds
@@ -555,7 +555,7 @@ WujiApps.register({
         let busy = false;
 
         const deviceLabel = list => {
-          const D = window.WujiDevices;
+          const D = window.ZhuziDevices;
           const d = D?.normalizeDevices
             ? D.normalizeDevices({ devices: list })
             : list;
@@ -565,7 +565,7 @@ WujiApps.register({
 
         const refreshBtn = () => {
           if (busy) return;
-          if (!WujiApps.deviceAllowed(app)) {
+          if (!ZhuziApps.deviceAllowed(app)) {
             label.textContent = `不适用于本设备（仅${deviceLabel(app.devices || app.platforms)}）`;
             btn.disabled = true;
             btn.classList.remove('is-progress');
@@ -573,10 +573,10 @@ WujiApps.register({
             return;
           }
 
-          const rec = WujiAppInstaller.get(app.bundle);
+          const rec = ZhuziAppInstaller.get(app.bundle);
           const inRegistry =
-            WujiApps.has(app.bundle) && WujiApps.isInstalled(app.bundle);
-          const registeredApp = WujiApps.get(app.bundle);
+            ZhuziApps.has(app.bundle) && ZhuziApps.isInstalled(app.bundle);
+          const registeredApp = ZhuziApps.get(app.bundle);
 
           const normalize = v => String(v == null ? '' : v).trim();
 
@@ -595,7 +595,7 @@ WujiApps.register({
             return;
           }
 
-          if (rec && !WujiApps.deviceAllowed(rec)) {
+          if (rec && !ZhuziApps.deviceAllowed(rec)) {
             label.textContent = `已安装在其它设备（仅${deviceLabel(rec.devices || rec.platforms)}）`;
             btn.disabled = true;
             btn.classList.remove('is-progress');
@@ -606,7 +606,7 @@ WujiApps.register({
           let cmp = 0;
           if (currentVersion && targetVersion) {
             try {
-              cmp = WujiAppInstaller.cmpVer(currentVersion, targetVersion);
+              cmp = ZhuziAppInstaller.cmpVer(currentVersion, targetVersion);
             } catch {
               cmp = currentVersion === targetVersion ? 0 : -1;
             }
@@ -650,7 +650,7 @@ WujiApps.register({
 
         btn.addEventListener('click', async () => {
           if (busy || btn.disabled) return;
-          if (!WujiApps.deviceAllowed(app)) return;
+          if (!ZhuziApps.deviceAllowed(app)) return;
 
           busy = true;
           btn.disabled = true;
@@ -665,7 +665,7 @@ WujiApps.register({
             label.textContent = '安装中...';
 
             await Promise.all([
-              WujiAppInstaller.install({
+              ZhuziAppInstaller.install({
                 bundle: app.bundle,
                 name: app.name,
                 icon: app.icon,
@@ -673,7 +673,7 @@ WujiApps.register({
                 author: app.author,
                 description: app.description,
                 src: app.src,
-                devices: window.WujiDevices?.normalizeDevices?.(app)
+                devices: window.ZhuziDevices?.normalizeDevices?.(app)
                   || (Array.isArray(app.devices) && app.devices.length
                     ? app.devices.slice() : undefined),
                 fileTypes: Array.isArray(app.fileTypes) && app.fileTypes.length

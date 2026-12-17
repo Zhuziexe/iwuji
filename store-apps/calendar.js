@@ -3,7 +3,7 @@
   const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
   const pad2 = n => String(n).padStart(2, '0');
 
-  WujiApps.registerInstalled({
+  ZhuziApps.registerInstalled({
     bundlename: BUNDLE,
     name: '日历',
     icon: './assets/calendar.svg',

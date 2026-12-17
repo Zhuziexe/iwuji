@@ -272,7 +272,7 @@
     return t.length > 80 ? t.slice(0, 80) + '…' : t;
   }
 
-  WujiApps.registerInstalled({
+  ZhuziApps.registerInstalled({
     bundlename: BUNDLE,
     name: NAME,
     icon: ICON_URL,

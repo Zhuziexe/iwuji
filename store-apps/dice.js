@@ -6,7 +6,7 @@
   const randomFace = () =>
     MIN + Math.floor(Math.random() * (MAX - MIN + 1));
 
-  WujiApps.registerInstalled({
+  ZhuziApps.registerInstalled({
     bundlename: BUNDLE,
     name: '骰子',
     icon: './assets/dice.svg',

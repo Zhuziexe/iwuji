@@ -11,13 +11,13 @@
    设计要点：
      1. 共享代码不写死平台名，只读 capabilities / config；
      2. 共享代码不直接 document.getElementById('os')，DOM 根由宿主注册；
-     3. 旧 window.WujiXxx 别名全部保留，50 个内置/商店应用无需改动即可运行。
+     3. 已统一使用 window.ZhuziXxx 命名空间；不保留旧 WujiXxx 别名（旧名已全部改名）。
    ========================================================= */
 (() => {
   'use strict';
 
   const OZ = window.OpenZhuzi = window.OpenZhuzi || {};
-  OZ.version = '2.0.0';
+  OZ.version = '2.0.121';
 
   /* =========================================================
      config —— 由 OS 设定，应用只读
@@ -141,7 +141,7 @@
 })();
 
 /* ===== merged: navigation.js ===== */
-window.WujiNavigation = class WujiNavigation {
+window.ZhuziNavigation = class ZhuziNavigation {
   constructor({ host, routes, onChange } = {}) {
     this.host = host;
     this.routes = routes || {};
@@ -178,7 +178,7 @@ window.WujiNavigation = class WujiNavigation {
   _emitChange() {
     this._syncStatusBar();
     this._listeners.forEach(fn => {
-      try { fn(); } catch (e) { console.error('[WujiNavigation]', e); }
+      try { fn(); } catch (e) { console.error('[ZhuziNavigation]', e); }
     });
   }
 
@@ -267,7 +267,7 @@ window.WujiNavigation = class WujiNavigation {
 
       zoom: {
         enter(el, origin) {
-          if (!origin) return WujiNavigation.TRANSITIONS.fade.enter(el);
+          if (!origin) return ZhuziNavigation.TRANSITIONS.fade.enter(el);
           const host = el.parentElement;
           const hostRect = host.getBoundingClientRect();
           const sx = origin.w / hostRect.width;
@@ -306,7 +306,7 @@ window.WujiNavigation = class WujiNavigation {
         },
 
         exit(el, origin) {
-          if (!origin) return WujiNavigation.TRANSITIONS.fade.exit(el);
+          if (!origin) return ZhuziNavigation.TRANSITIONS.fade.exit(el);
           const host = el.parentElement;
           const hostRect = host.getBoundingClientRect();
           const sx = origin.w / hostRect.width;
@@ -332,7 +332,7 @@ window.WujiNavigation = class WujiNavigation {
   }
 
   _getTransition(type) {
-    return WujiNavigation.TRANSITIONS[type] || WujiNavigation.TRANSITIONS.slide;
+    return ZhuziNavigation.TRANSITIONS[type] || ZhuziNavigation.TRANSITIONS.slide;
   }
 
   /* ---------------------------------------------------------
@@ -349,12 +349,12 @@ window.WujiNavigation = class WujiNavigation {
 
     if (typeof item.dispose === 'function') {
       try { item.dispose(); }
-      catch (e) { console.error('[WujiNavigation] dispose', e); }
+      catch (e) { console.error('[ZhuziNavigation] dispose', e); }
       item.dispose = null;
     }
 
     try { item.route.unmount?.(); }
-    catch (e) { console.error('[WujiNavigation] unmount', e); }
+    catch (e) { console.error('[ZhuziNavigation] unmount', e); }
   }
 
   /* ---------------------------------------------------------
@@ -368,7 +368,7 @@ window.WujiNavigation = class WujiNavigation {
       : routeOrName;
 
     if (!route) {
-      console.warn('[WujiNavigation] 未找到路由:', routeOrName);
+      console.warn('[ZhuziNavigation] 未找到路由:', routeOrName);
       return;
     }
 
@@ -397,8 +397,8 @@ window.WujiNavigation = class WujiNavigation {
       push: (r, d, opts) => this.push(r, d, opts),   /* ★ 透传选项 */
       pop: (result) => this.pop(result),             /* ★ 透传回传值 */
       close: () => {
-        if (window.WujiAppLauncher && typeof window.WujiAppLauncher.close === 'function') {
-          window.WujiAppLauncher.close();
+        if (window.ZhuziAppLauncher && typeof window.ZhuziAppLauncher.close === 'function') {
+          window.ZhuziAppLauncher.close();
         } else {
           this.destroy();
         }
@@ -413,7 +413,7 @@ window.WujiNavigation = class WujiNavigation {
       el.style.willChange = 'transform, opacity';
 
       try { t.enter(el, origin); }
-      catch (e) { console.error('[WujiNavigation] enter', type, e); }
+      catch (e) { console.error('[ZhuziNavigation] enter', type, e); }
 
       setTimeout(() => {
         if (el.isConnected) el.style.willChange = '';
@@ -471,7 +471,7 @@ window.WujiNavigation = class WujiNavigation {
         try {
           return root.route.onBack.call(this, root.data, result) !== false;
         } catch (e) {
-          console.error('[WujiNavigation] onBack', e);
+          console.error('[ZhuziNavigation] onBack', e);
           return true;
         }
       }
@@ -484,7 +484,7 @@ window.WujiNavigation = class WujiNavigation {
       try {
         ret = cur.route.onBack.call(this, cur.data, result);
       } catch (e) {
-        console.error('[WujiNavigation] onBack', e);
+        console.error('[ZhuziNavigation] onBack', e);
         ret = true;
       }
       /* 明确返回 false → 这次返回被页面吃掉 */
@@ -507,7 +507,7 @@ window.WujiNavigation = class WujiNavigation {
     /* ★ 先回传结果，再卸载页面 */
     if (typeof cur.onResult === 'function') {
       try { cur.onResult(result, cur.data); }
-      catch (e) { console.error('[WujiNavigation] onResult', e); }
+      catch (e) { console.error('[ZhuziNavigation] onResult', e); }
     }
 
     this._disposeItem(cur);
@@ -516,7 +516,7 @@ window.WujiNavigation = class WujiNavigation {
     const t = this._getTransition(cur.transitionType);
     cur.element.style.willChange = 'transform, opacity';
     try { t.exit(cur.element, cur.transitionOrigin); }
-    catch (e) { console.error('[WujiNavigation] exit', e); }
+    catch (e) { console.error('[ZhuziNavigation] exit', e); }
 
     /* 留足退出动画时间再移除 */
     const duration = (cur.transitionType === 'slide' || cur.transitionType === 'slide-up')
@@ -708,8 +708,8 @@ window.WujiNavigation = class WujiNavigation {
    wuji-life.js —— 应用生命周期状态系统
 
    目标：把"模块级变量常驻内存"改成跟随应用/页面生命周期的状态：
-     - WujiLife.global(bundle)  → 应用级全局变量：应用被杀/被关闭就没掉
-     - WujiLife.page(bundle, pageId) → 页面级局部变量：返回 pop 就没掉
+     - ZhuziLife.global(bundle)  → 应用级全局变量：应用被杀/被关闭就没掉
+     - ZhuziLife.page(bundle, pageId) → 页面级局部变量：返回 pop 就没掉
 
    特点：
      - 全局变量在后台（background）时保留，杀后台/unmount 时销毁
@@ -717,7 +717,7 @@ window.WujiNavigation = class WujiNavigation {
      - 应用 foreground 时保证 global 存在；未 foreground 就 background/unmount 不崩溃
      - 纯内存 Map，销毁时把值置空，便于 GC
 
-   依赖：无（挂载到 window.WujiLife）
+   依赖：无（挂载到 window.ZhuziLife）
    ========================================================= */
 (() => {
   'use strict';
@@ -856,25 +856,25 @@ window.WujiNavigation = class WujiNavigation {
     },
   };
 
-  window.WujiLife = api;
+  window.ZhuziLife = api;
 
   /* --------------------------------------------------
      生命周期通知（iWuji / ZhuziOS 共用）
-     - notifyForeground(bundle)：WujiLife.foreground + app.foreground()
-     - notifyBackground(bundle)：WujiLife.background + app.background()
+     - notifyForeground(bundle)：ZhuziLife.foreground + app.foreground()
+     - notifyBackground(bundle)：ZhuziLife.background + app.background()
      应用只需实现模块级 foreground()/background() 函数钩子，不再走事件广播。
      -------------------------------------------------- */
   function notifyForeground(bundle) {
     try { api.foreground(bundle); } catch { }
     let app = null;
-    try { app = window.WujiApps?.get?.(bundle); } catch { }
+    try { app = window.ZhuziApps?.get?.(bundle); } catch { }
     try { app?.foreground?.(); } catch (e) { console.error('[foreground]', bundle, e); }
   }
 
   function notifyBackground(bundle) {
     try { api.background(bundle); } catch { }
     let app = null;
-    try { app = window.WujiApps?.get?.(bundle); } catch { }
+    try { app = window.ZhuziApps?.get?.(bundle); } catch { }
     try { app?.background?.(); } catch (e) { console.error('[background]', bundle, e); }
   }
 
@@ -902,7 +902,7 @@ window.WujiNavigation = class WujiNavigation {
 
    依赖：无（尽早加载，先于 core.js）
    ========================================================= */
-window.WujiDevices = (() => {
+window.ZhuziDevices = (() => {
   const DB_NAME = 'wujios-appcode';
   const STORE = 'apps';
 
@@ -1044,11 +1044,11 @@ window.WujiDevices = (() => {
 
   /**
    * 迁移 IndexedDB「wujios-appcode」里所有记录的 platforms → devices 并回写。
-   * 依赖 window.WujiAppCode（保证 apps 表已正确建好），缺失时静默跳过。
+   * 依赖 window.ZhuziAppCode（保证 apps 表已正确建好），缺失时静默跳过。
    * 幂等。返回被修改的记录数。
    */
   async function migrateIdb() {
-    const api = window.WujiAppCode;
+    const api = window.ZhuziAppCode;
     if (!api || typeof api.list !== 'function' || typeof api.upsert !== 'function') {
       return 0;
     }
@@ -1106,7 +1106,7 @@ window.WujiDevices = (() => {
 /* =========================================================
    core.js —— 应用注册表 + 系统级存储
 
-   WujiApps：
+   ZhuziApps：
      - 内置应用 / 已安装应用分桶
      - register / registerInstalled / registerMeta
      - meta 条目（占位）与完整条目可互相升级
@@ -1114,7 +1114,7 @@ window.WujiDevices = (() => {
      - boot() / shutdown() / shutdownOne()：应用生命周期钩子
      - deviceAllowed() / platformAllowed()：按 OpenZhuzi.config.deviceosname 过滤应用
        · 字段统一为 devices: ['iwuji','pc']（wujios→iwuji，zhuzios→pc）
-       · 兼容旧 platforms 字段（由 WujiDevices 自动映射）
+       · 兼容旧 platforms 字段（由 ZhuziDevices 自动映射）
        · devices 缺失 / null / undefined / 空数组 / 非数组 → 视为全设备
 
    Store：
@@ -1122,7 +1122,7 @@ window.WujiDevices = (() => {
      - 应用私有大数据请走 AppStorage（IndexedDB）
    ========================================================= */
 
-window.WujiApps = (() => {
+window.ZhuziApps = (() => {
   const builtin = new Map();
   const installed = new Map();
   const listeners = new Set();
@@ -1148,7 +1148,7 @@ window.WujiApps = (() => {
         缓存会永远停留在默认 'wujios'→'iwuji'，导致电脑被当成 iWuji
         （仅 iwuji 的应用如吴际MC 会漏到桌面端）。改为每次动态读取。 */
   const curPlatform = () => (window.OpenZhuzi && window.OpenZhuzi.config.deviceosname) || 'wujios';
-  const curDevice = () => (window.WujiDevices?.currentDevice?.()
+  const curDevice = () => (window.ZhuziDevices?.currentDevice?.()
     || (window.OpenZhuzi?.toDeviceId
       ? window.OpenZhuzi.toDeviceId(curPlatform())
       : (curPlatform() === 'zhuzios' ? 'pc' : 'iwuji')));
@@ -1156,7 +1156,7 @@ window.WujiApps = (() => {
   /**
    * 判断 meta / record 是否适用于当前设备。
    *
-   * 向后兼容规则（全部交给 WujiDevices 处理）：
+   * 向后兼容规则（全部交给 ZhuziDevices 处理）：
    *   devices / platforms 缺失 / null / undefined / 空数组 / 非数组
    *     → 视为全设备，返回 true
    *   devices（或旧 platforms）是非空数组
@@ -1164,12 +1164,12 @@ window.WujiApps = (() => {
    */
   function deviceAllowed(meta) {
     if (!meta) return true;
-    const D = window.WujiDevices;
+    const D = window.ZhuziDevices;
     const cur = curDevice();
     if (D?.deviceAllowed) {
       return D.deviceAllowed(meta, cur);
     }
-    /* 兜底：WujiDevices 未加载时也能工作 */
+    /* 兜底：ZhuziDevices 未加载时也能工作 */
     const list = Array.isArray(meta.devices) && meta.devices.length
       ? meta.devices
       : (Array.isArray(meta.platforms) ? meta.platforms : null);
@@ -1215,14 +1215,14 @@ window.WujiApps = (() => {
 
   function emit(evt) {
     listeners.forEach(fn => {
-      try { fn(evt); } catch (e) { console.error('[WujiApps]', e); }
+      try { fn(evt); } catch (e) { console.error('[ZhuziApps]', e); }
     });
   }
 
   function safeInvoke(fn, label) {
     if (typeof fn !== 'function') return;
     try { fn(); }
-    catch (e) { console.error('[WujiApps]', label, e); }
+    catch (e) { console.error('[ZhuziApps]', label, e); }
   }
 
   function normalize(app) {
@@ -1254,7 +1254,7 @@ window.WujiApps = (() => {
     };
 
     /* 统一输出 devices（兼容入参里残留的旧 platforms） */
-    const devices = window.WujiDevices?.normalizeDevices?.(app)
+    const devices = window.ZhuziDevices?.normalizeDevices?.(app)
       || (Array.isArray(app.devices) && app.devices.length ? app.devices.slice() : null);
     if (devices) norm.devices = devices;
 
@@ -1266,7 +1266,7 @@ window.WujiApps = (() => {
      --------------------------------------------------------- */
   function register(app, source) {
     if (!app || !app.bundlename) {
-      console.error('[WujiApps] 应用必须有 bundlename');
+      console.error('[ZhuziApps] 应用必须有 bundlename');
       return false;
     }
 
@@ -1274,9 +1274,9 @@ window.WujiApps = (() => {
     if (!deviceAllowed(app)) return false;
 
     /* ★ 2) 已安装应用以安装记录为准（防脚本被误 preload 后绕过） */
-    if (source === 'installed' && window.WujiAppInstaller?.get) {
+    if (source === 'installed' && window.ZhuziAppInstaller?.get) {
       try {
-        const rec = window.WujiAppInstaller.get(app.bundlename);
+        const rec = window.ZhuziAppInstaller.get(app.bundlename);
         if (rec && !deviceAllowed(rec)) return false;
       } catch { }
     }
@@ -1289,11 +1289,11 @@ window.WujiApps = (() => {
     const existingOther = other.get(app.bundlename);
 
     if (existingSelf && !existingSelf._metaOnly) {
-      console.warn(`[WujiApps] 应用 ${app.bundlename} 已注册，忽略`);
+      console.warn(`[ZhuziApps] 应用 ${app.bundlename} 已注册，忽略`);
       return false;
     }
     if (existingOther && !existingOther._metaOnly) {
-      console.warn(`[WujiApps] 应用 ${app.bundlename} 已在另一桶完整注册，忽略`);
+      console.warn(`[ZhuziApps] 应用 ${app.bundlename} 已在另一桶完整注册，忽略`);
       return false;
     }
 
@@ -1385,7 +1385,7 @@ window.WujiApps = (() => {
      * ★ 把完整应用降级回 meta：丢弃 routes / styles / render / mount /
      *   overlays / 生命周期钩子等函数引用，让这些闭包可被 GC 回收。
      *   <script> 本身无法真正"卸载"，但丢掉注册对象里的函数引用后，
-     *   配合 WujiAppLoader.invalidate() 清缓存 + 提升 generation，
+     *   配合 ZhuziAppLoader.invalidate() 清缓存 + 提升 generation，
      *   下次打开会重新注入脚本、重新 register，拿到全新定义。
      *
      *   注意：本方法不调用 onShutdown / unmount（由调用方先调），
@@ -1816,7 +1816,7 @@ async destroy() {
 
    兼容：importAll 也接受旧版 JSON 对象（v1，无 OPFS）
    ========================================================= */
-window.WujiBackup = (() => {
+window.ZhuziBackup = (() => {
   const LS_PREFIX = 'wujios:';
   const FORMAT_VERSION = 2;
   const MAGIC = 'WJBK';
@@ -2390,7 +2390,7 @@ window.WujiBackup = (() => {
          · invalidate() 只清内存缓存 + 移除 <script> 节点，不再 bump generation
      - 依赖：app-code-store.js
    ========================================================= */
-window.WujiAppLoader = (() => {
+window.ZhuziAppLoader = (() => {
   const cache = new Map();     // url -> Promise
   const scriptEls = new Map(); // url -> <script>
   const blobUrls = new Map();  // url -> blobUrl（应用被杀时才 revoke）
@@ -2436,7 +2436,7 @@ window.WujiAppLoader = (() => {
      这样 Sources 里只会短暂出现 blob 条目，之后并入 VM 区，不会越积越多。
      （保留 blobUrls 仅为 onerror 回滚与调试统计。） */
   async function loadFromIdb(bundle, url) {
-    const rec = await WujiAppCode.get(bundle);
+    const rec = await ZhuziAppCode.get(bundle);
     if (!rec || !rec.code) throw new Error('IDB 中不存在应用代码: ' + bundle);
 
     detachScript(url);
@@ -2557,7 +2557,7 @@ window.WujiAppLoader = (() => {
    依赖：无（尽早加载）
    被依赖：app-loader.js / installer.js
    ========================================================= */
-window.WujiAppCode = (() => {
+window.ZhuziAppCode = (() => {
   const DB_NAME = 'wujios-appcode';
   const DB_VERSION = 1;
   const STORE = 'apps';
@@ -2665,7 +2665,7 @@ window.WujiAppCode = (() => {
    依赖:无
    被依赖:文件管理器 / 任何需要读文件的应用
    ========================================================= */
-window.WujiFileSystem = (() => {
+window.ZhuziFileSystem = (() => {
   const ROOT = 'files';
   const INITIAL_DIRS = ['Pictures', 'Documents', 'Downloads', 'Sounds'];
   /* ---------- Worker 通道 ---------- */
@@ -2764,7 +2764,7 @@ window.WujiFileSystem = (() => {
 
   /* ---------- 路径规范化 ----------
      本模块的「绝对路径」= 卷外全路径：['files','Pictures','a.jpg']
-     （与文件管理器、WujiFileOpener、吴际办公统一）。
+     （与文件管理器、ZhuziFileOpener、吴际办公统一）。
      内部 getDir() 的基准已经是 files/，所以这里统一剥掉首段 'files'。
      兼容旧调用：不带 'files' 前缀的相对路径原样返回。 */
   function toRel(path) {
@@ -3123,7 +3123,7 @@ window.WujiFileSystem = (() => {
    appdata.js —— 应用数据目录（/system/AppData/<包名>）
 
    目录结构（OPFS）：
-     files/                        ← 用户文件（WujiFileSystem 的 ROOT）
+     files/                        ← 用户文件（ZhuziFileSystem 的 ROOT）
        Pictures / Documents / ...
      system/                       ← 系统分区（只读，仅查看）
        AppData/
@@ -3158,8 +3158,8 @@ window.WujiFileSystem = (() => {
      - 卸载时：AppData.removeAppDir(bundle) 递归删除 /system/AppData/<bundle>
 
    说明：
-     - 与 WujiFileSystem 同用 OPFS，但命名空间分开：
-       WujiFileSystem 只操作 files/，本模块只操作 system/
+     - 与 ZhuziFileSystem 同用 OPFS，但命名空间分开：
+       ZhuziFileSystem 只操作 files/，本模块只操作 system/
      - 不支持 OPFS 的环境降级到内存（应用仍能跑，重启即失效）
      ========================================================= */
 window.AppData = (() => {
@@ -3532,9 +3532,9 @@ window.AppData = (() => {
    * 只查 Store 会漏掉这两类，正是「有的应用没建文件夹」的原因。
    *
    * 三路来源合并去重：
-   *   - WujiAppInstaller.list()   安装记录（Store）
-   *   - WujiAppCode.list()        应用代码库（IDB）
-   *   - WujiApps.all()            注册表（含内置应用）
+   *   - ZhuziAppInstaller.list()   安装记录（Store）
+   *   - ZhuziAppCode.list()        应用代码库（IDB）
+   *   - ZhuziApps.all()            注册表（含内置应用）
    */
   async function collectInstalledBundles() {
     const out = [];
@@ -3545,18 +3545,18 @@ window.AppData = (() => {
 
     /* 1. Store 安装记录 */
     try {
-      for (const r of (window.WujiAppInstaller?.list?.() || [])) push(r && r.bundle);
+      for (const r of (window.ZhuziAppInstaller?.list?.() || [])) push(r && r.bundle);
     } catch (e) { console.warn('[AppData] 读取安装记录失败', e); }
 
     /* 2. IDB 应用代码库 */
     try {
-      const rows = await window.WujiAppCode?.list?.();
+      const rows = await window.ZhuziAppCode?.list?.();
       for (const r of (rows || [])) push(r && r.bundle);
     } catch (e) { console.warn('[AppData] 读取应用代码库失败', e); }
 
     /* 3. 注册表（内置 + 已安装，已按设备过滤） */
     try {
-      for (const a of (window.WujiApps?.all?.() || [])) push(a && (a.bundlename || a.bundle));
+      for (const a of (window.ZhuziApps?.all?.() || [])) push(a && (a.bundlename || a.bundle));
     } catch (e) { console.warn('[AppData] 读取应用注册表失败', e); }
 
     return out;
@@ -3805,19 +3805,19 @@ if (window.AppData && window.AppData.supported) {
      - 只存必要配置到 localStorage（几百字节），换布局自动清掉该布局无效项
 
    对外 API：
-     WujiLockClock.get()              -> 归一化配置（副本）
-     WujiLockClock.set(patch)         -> 合并 + 清理 + 应用 + 持久化
-     WujiLockClock.reset()            -> 恢复默认
-     WujiLockClock.layout(el, cfg)    -> 按元素实际宽度计算字号/坐标（预览与锁屏共用）
-     WujiLockClock.resolveColor()     -> 解析 auto 模式的最终颜色（异步）
-     WujiLockClock.previewHTML(cfg)   -> 固定 09:41 的预览 DOM 字符串（不含外层）
-     WujiLockClock.applyTo(el, cfg)   -> 把配置应用到某个 lock 容器
-     WujiLockClock.init()             -> 绑定实时锁屏（#lockContent，自渲染三种布局）
-     WujiLockClock.onChange(fn)       -> 配置变化订阅
+     ZhuziLockClock.get()              -> 归一化配置（副本）
+     ZhuziLockClock.set(patch)         -> 合并 + 清理 + 应用 + 持久化
+     ZhuziLockClock.reset()            -> 恢复默认
+     ZhuziLockClock.layout(el, cfg)    -> 按元素实际宽度计算字号/坐标（预览与锁屏共用）
+     ZhuziLockClock.resolveColor()     -> 解析 auto 模式的最终颜色（异步）
+     ZhuziLockClock.previewHTML(cfg)   -> 固定 09:41 的预览 DOM 字符串（不含外层）
+     ZhuziLockClock.applyTo(el, cfg)   -> 把配置应用到某个 lock 容器
+     ZhuziLockClock.init()             -> 绑定实时锁屏（#lockContent，自渲染三种布局）
+     ZhuziLockClock.onChange(fn)       -> 配置变化订阅
 
    存储键：wujios:lockClock（Store 命名空间是 wujios:，这里直接用 localStorage）
    ========================================================= */
-window.WujiLockClock = (function () {
+window.ZhuziLockClock = (function () {
   'use strict';
 
   const STORAGE_KEY = 'wujios:lockClock';
@@ -3950,11 +3950,11 @@ window.WujiLockClock = (function () {
     } catch { return null; }
   }
 
-  /* 当前主题的元信息：优先用 WujiTheme.current（最权威），
+  /* 当前主题的元信息：优先用 ZhuziTheme.current（最权威），
      再退回 Store。★ 不 fallback 到 pool[0]，否则永远是「牛逼蓝」。 */
   function currentThemeMeta() {
     let id = '';
-    try { id = window.WujiTheme?.current || ''; } catch { }
+    try { id = window.ZhuziTheme?.current || ''; } catch { }
     if (!id) { try { id = window.Store?.get?.('theme.current', '') || ''; } catch { } }
     if (!id) return null;
     const pools = [window.SYSTEM_THEMES, window.STORE_THEMES];
@@ -4741,11 +4741,11 @@ window.WujiLockClock = (function () {
      - 只有一个候选应用 → 直接打开
      - 多个候选 → 每次弹选择器，不记忆
 
-   依赖：WujiApps / WujiAppLauncher / WujiToast（可选）
-     WujiApps 必须暴露 supportsFile(app, file) —— 匹配声明
+   依赖：ZhuziApps / ZhuziAppLauncher / ZhuziToast（可选）
+     ZhuziApps 必须暴露 supportsFile(app, file) —— 匹配声明
    被依赖：文件管理器 / 任何需要"打开文件"的应用
    ========================================================= */
-window.WujiFileOpener = (() => {
+window.ZhuziFileOpener = (() => {
   const ROLE_WEIGHT = { owner: 3, editor: 2, viewer: 1 };
   const ROLE_LABEL = { owner: '默认', editor: '可编辑', viewer: '查看' };
 
@@ -4756,8 +4756,8 @@ window.WujiFileOpener = (() => {
   }
 
   function showToast(msg) {
-    if (window.WujiToast?.show) {
-      try { WujiToast.show(msg); return; } catch { }
+    if (window.ZhuziToast?.show) {
+      try { ZhuziToast.show(msg); return; } catch { }
     }
     console.warn('[file-opener]', msg);
   }
@@ -4765,22 +4765,22 @@ window.WujiFileOpener = (() => {
   function handlers(file) {
     if (!file) return [];
 
-    const list = WujiApps.all()
+    const list = ZhuziApps.all()
       .filter(app => {
         const fileTypes = (app.fileTypes && app.fileTypes.length)
           ? app.fileTypes
-          : (window.WujiAppInstaller?.get(app.bundlename)?.fileTypes || null);
+          : (window.ZhuziAppInstaller?.get(app.bundlename)?.fileTypes || null);
         if (!fileTypes || !fileTypes.length) return false;
-        return WujiApps.supportsFile({ fileTypes }, file);
+        return ZhuziApps.supportsFile({ fileTypes }, file);
       });
 
     const withRole = list.map(app => {
       const fileTypes = (app.fileTypes && app.fileTypes.length)
         ? app.fileTypes
-        : (window.WujiAppInstaller?.get(app.bundlename)?.fileTypes || []);
+        : (window.ZhuziAppInstaller?.get(app.bundlename)?.fileTypes || []);
       const rule = fileTypes.find(r => {
         const fake = { name: file.name };
-        return WujiApps.supportsFile({ fileTypes: [r] }, fake);
+        return ZhuziApps.supportsFile({ fileTypes: [r] }, fake);
       });
       return {
         bundle: app.bundlename,
@@ -5029,7 +5029,7 @@ window.WujiFileOpener = (() => {
     }
 
     try {
-      WujiAppLauncher.open(target, { file });
+      ZhuziAppLauncher.open(target, { file });
       return true;
     } catch (e) {
       console.error('[file-opener] launch failed', target, e);
@@ -5052,12 +5052,12 @@ window.WujiFileOpener = (() => {
    目标设备字段（原名 platforms）：
      - 统一使用 devices: ['iwuji','pc']（wujios→iwuji，zhuzios→pc）
      - 写入侧只写 devices
-     - 读取侧通过 WujiDevices.normalizeDevices 兼容旧 platforms
+     - 读取侧通过 ZhuziDevices.normalizeDevices 兼容旧 platforms
      - 无 devices / 空数组 → 视为全设备
      - 启动时 restore() 会自动把持久化数据（Store + IDB）
        里的 platforms 迁移为 devices 并回写（见 device-compat.js）
    ========================================================= */
-window.WujiAppInstaller = (() => {
+window.ZhuziAppInstaller = (() => {
   const KEY = 'installedApps';
   let migrationDone = false;
 
@@ -5099,7 +5099,7 @@ window.WujiAppInstaller = (() => {
 
   /** 取规范 devices 数组（兼容旧 platforms），缺失/空 → null */
   function pickDevices(obj) {
-    const D = window.WujiDevices;
+    const D = window.ZhuziDevices;
     if (D?.normalizeDevices) {
       return D.normalizeDevices(obj);
     }
@@ -5171,7 +5171,7 @@ window.WujiAppInstaller = (() => {
 
     /** 当前设备可见的已安装记录（供 PC 的"已安装管理"用） */
     listForCurrentDevice() {
-      const api = window.WujiDevices;
+      const api = window.ZhuziDevices;
       const cur = api?.currentDevice?.() || 'iwuji';
       return readAll().filter(a => {
         if (api?.deviceAllowed) return api.deviceAllowed(a, cur);
@@ -5209,7 +5209,7 @@ window.WujiAppInstaller = (() => {
 
       /* ★ 更新正在运行的已安装应用：先彻底杀死，清掉旧代码的 mount 副作用、
          模块级状态和 script 节点，避免换脚本后残留泄漏。 */
-      if (existing && WujiApps.isInstalled(bundle)) {
+      if (existing && ZhuziApps.isInstalled(bundle)) {
         await closeRunning(bundle);
       }
 
@@ -5237,7 +5237,7 @@ window.WujiAppInstaller = (() => {
       if (code != null) {
         codeText = code;
       } else if (src.startsWith('idb://')) {
-        const rec = await WujiAppCode.get(bundle);
+        const rec = await ZhuziAppCode.get(bundle);
         if (!rec) return { ok: false, action: 'idb-failed', error: new Error('IDB 中不存在代码') };
         codeText = rec.code;
       } else {
@@ -5252,7 +5252,7 @@ window.WujiAppInstaller = (() => {
 
       /* 原子写 IDB */
       try {
-        await WujiAppCode.upsert({
+        await ZhuziAppCode.upsert({
           bundle,
           version: nextVersion,
           code: codeText,
@@ -5288,17 +5288,17 @@ window.WujiAppInstaller = (() => {
       writeAll(list);
 
       /* 清 loader 缓存 + 重注册 */
-      try { WujiAppLoader.invalidate(`idb://${bundle}`); } catch { }
+      try { ZhuziAppLoader.invalidate(`idb://${bundle}`); } catch { }
 
-      if (WujiApps.isInstalled(bundle)) {
-        try { WujiApps.shutdownOne(bundle); } catch { }
-        WujiApps.unregister(bundle);
+      if (ZhuziApps.isInstalled(bundle)) {
+        try { ZhuziApps.shutdownOne(bundle); } catch { }
+        ZhuziApps.unregister(bundle);
       }
 
       /* ★ 用最终 devices 决定是否要注册（别的设备的应用只写数据、不注册） */
       const finalMeta = { ...metaFromRecord(record), src: `idb://${bundle}` };
-      if (WujiApps.deviceAllowed(finalMeta)) {
-        WujiApps.registerMeta(finalMeta, 'installed');
+      if (ZhuziApps.deviceAllowed(finalMeta)) {
+        ZhuziApps.registerMeta(finalMeta, 'installed');
       }
 
       /* ★ 应用数据目录：安装/更新时确保 /system/AppData/<bundle>/{assets,files,cache} */
@@ -5323,7 +5323,7 @@ window.WujiAppInstaller = (() => {
 
       writeAll(list.filter(a => a.bundle !== bundle));
 
-      try { WujiApps.shutdownOne(bundle); }
+      try { ZhuziApps.shutdownOne(bundle); }
       catch (e) { console.warn('[installer] shutdownOne', bundle, e); }
 
       try { await AppStorage.uninstall(bundle); }
@@ -5333,12 +5333,12 @@ window.WujiAppInstaller = (() => {
       try { await window.AppData?.removeAppDir?.(bundle); }
       catch (e) { console.warn('[installer] removeAppDir failed', bundle, e); }
 
-      try { await WujiAppCode.remove(bundle); }
+      try { await ZhuziAppCode.remove(bundle); }
       catch (e) { console.warn('[installer] IDB remove failed', bundle, e); }
 
       try {
-        if (window.WujiNotification?.clearByBundle) {
-          WujiNotification.clearByBundle(bundle);
+        if (window.ZhuziNotification?.clearByBundle) {
+          ZhuziNotification.clearByBundle(bundle);
         }
       } catch (e) { console.warn('[installer] 清理通知失败', bundle, e); }
 
@@ -5346,12 +5346,12 @@ window.WujiAppInstaller = (() => {
         DesktopLayout.removeApp(bundle);
       }
 
-      if (window.WujiAppLoader?.invalidate) {
+      if (window.ZhuziAppLoader?.invalidate) {
         const target = src || `idb://${bundle}`;
-        try { WujiAppLoader.invalidate(target); } catch { }
+        try { ZhuziAppLoader.invalidate(target); } catch { }
       }
 
-      WujiApps.unregister(bundle);
+      ZhuziApps.unregister(bundle);
       return true;
     },
 
@@ -5361,10 +5361,10 @@ window.WujiAppInstaller = (() => {
       /* =========================================================
          ★ 包名 + 数据迁移：com.wujios.* → com.openzhuzi.*
          门禁（按用户约定）：
-           - 无 lastbootversion（全新安装、数据干净）→ 不迁移
-           - 主版本 < 2（如 1.1.104）              → 执行迁移
-           - 主版本 >= 2（如 2.0.101 / 2.0.110）   → 不迁移
-         迁移范围：localStorage 安装记录、WujiAppCode(IDB)、
+           - 无 lastbootversion（全新安装、数据干净）        → 不迁移
+           - lastbootversion < 2.0.101（不含 2.0.101）      → 执行迁移
+           - lastbootversion >= 2.0.101                     → 不迁移
+         迁移范围：localStorage 安装记录、ZhuziAppCode(IDB)、
                    AppStorage(IDB wujios-appdata 的 bundle 字段)、
                    OPFS /system/AppData/<bundle> 数据目录。
          只在 restore() 里执行一次；幂等，重复执行无副作用。
@@ -5373,14 +5373,9 @@ window.WujiAppInstaller = (() => {
         const LB_KEY_W = 'wujios.lastbootversion';
         const LB_KEY_Z = 'zhuzios.lastbootversion';
         const rawLast = Store.get(LB_KEY_W, null) ?? Store.get(LB_KEY_Z, null);
-        const majorOf = v => {
-          const m = String(v == null ? '' : v).match(/^\s*(\d+)/);
-          return m ? parseInt(m[1], 10) : NaN;
-        };
-        const maj = majorOf(rawLast);
 
-        /* 首次启动（数据干净）或已是 2.x+ → 静默跳过，不输出任何日志 */
-        if (rawLast != null && !Number.isNaN(maj) && maj < 2) {
+        /* 首次启动（数据干净）或已 >= 2.0.101 → 静默跳过，不输出任何日志 */
+        if (rawLast != null && cmpVer(rawLast, '2.0.101') < 0) {
           const OLD_PREFIX = 'com.wujios.';
           const NEW_PREFIX = 'com.openzhuzi.';
           const renameBundle = b => (typeof b === 'string' && b.startsWith(OLD_PREFIX))
@@ -5406,17 +5401,17 @@ window.WujiAppInstaller = (() => {
             console.log('[migrate] 已迁移 localStorage 安装记录 com.wujios.* → com.openzhuzi.*');
           }
 
-          /* --- 2) WujiAppCode（IndexedDB wujios-appcode / apps） --- */
-          const rows = await WujiAppCode.list();
+          /* --- 2) ZhuziAppCode（IndexedDB wujios-appcode / apps） --- */
+          const rows = await ZhuziAppCode.list();
           for (const r of rows) {
             if (!r || typeof r.bundle !== 'string') continue;
             const nb = renameBundle(r.bundle);
             if (nb === r.bundle) continue;
-            const exists = await WujiAppCode.get(nb);
+            const exists = await ZhuziAppCode.get(nb);
             if (!exists || cmpVer(exists.version, r.version) < 0) {
-              await WujiAppCode.upsert(Object.assign({}, r, { bundle: nb }));
+              await ZhuziAppCode.upsert(Object.assign({}, r, { bundle: nb }));
             }
-            await WujiAppCode.remove(r.bundle);
+            await ZhuziAppCode.remove(r.bundle);
           }
 
           /* --- 3) AppStorage（IndexedDB wujios-appdata / kv，keyPath [bundle,key]） --- */
@@ -5464,7 +5459,7 @@ window.WujiAppInstaller = (() => {
               for await (const [name, handle] of appdata.entries()) {
                 const nb = renameBundle(name);
                 if (nb === name || handle.kind !== 'directory') continue;
-                if (!(await WujiAppCode.get(nb))) continue;   /* 新包没代码就不搬，避免产生孤儿 */
+                if (!(await ZhuziAppCode.get(nb))) continue;   /* 新包没代码就不搬，避免产生孤儿 */
                 try {
                   if (await appdata.getDirectoryHandle(nb).catch(() => null)) continue; /* 目标已存在，不覆盖 */
                 } catch { }
@@ -5528,15 +5523,15 @@ window.WujiAppInstaller = (() => {
       } catch (e) { console.warn('[migrate] 数据迁移异常', e); }
 
       /* ★ 自动迁移：把持久化数据里的 platforms 改成 devices（幂等） */
-      if (!migrationDone && window.WujiDevices?.migrateAll) {
+      if (!migrationDone && window.ZhuziDevices?.migrateAll) {
         migrationDone = true;
-        try { await WujiDevices.migrateAll(); }
+        try { await ZhuziDevices.migrateAll(); }
         catch (e) { console.warn('[installer] devices 迁移失败', e); }
       }
 
       let idbRecords = [];
       try {
-        idbRecords = await WujiAppCode.list();
+        idbRecords = await ZhuziAppCode.list();
       } catch (e) {
         console.warn('[installer] IDB list failed', e);
       }
@@ -5579,7 +5574,7 @@ window.WujiAppInstaller = (() => {
           if (devices) meta.devices = devices;
           if (fileTypes) meta.fileTypes = fileTypes;
 
-          WujiApps.registerMeta(meta, 'installed');
+          ZhuziApps.registerMeta(meta, 'installed');
 
           if (!rec.devices && devices) {
             rec.devices = devices;
@@ -5592,7 +5587,7 @@ window.WujiAppInstaller = (() => {
             delete rec.platforms;
           }
         } else if (rec.src) {
-          WujiApps.registerMeta(metaFromRecord(rec), 'installed');
+          ZhuziApps.registerMeta(metaFromRecord(rec), 'installed');
           if (!rec.src.startsWith('idb://')) {
             legacyRecords.push(rec);
           }
@@ -5619,7 +5614,7 @@ window.WujiAppInstaller = (() => {
         };
         if (devices) meta.devices = devices;
         if (fileTypes) meta.fileTypes = fileTypes;
-        WujiApps.registerMeta(meta, 'installed');
+        ZhuziApps.registerMeta(meta, 'installed');
 
         const newRec = {
           ...recordFromMeta(meta),
@@ -5666,7 +5661,7 @@ window.WujiAppInstaller = (() => {
         if (rec.src.startsWith('idb://')) continue;
 
         try {
-          const existing = await WujiAppCode.get(rec.bundle);
+          const existing = await ZhuziAppCode.get(rec.bundle);
           if (existing) {
             const list = readAll();
             const idx = list.findIndex(a => a.bundle === rec.bundle);
@@ -5699,7 +5694,7 @@ window.WujiAppInstaller = (() => {
           const d = pickDevices(rec);
           if (d) idbMeta.devices = d;
 
-          await WujiAppCode.upsert({
+          await ZhuziAppCode.upsert({
             bundle: rec.bundle,
             version: rec.version || '1.0.0',
             code,
@@ -5732,7 +5727,7 @@ window.WujiAppInstaller = (() => {
 /* =========================================================
    overlay.js —— 全局覆盖层（应用级 overlay）
    ========================================================= */
-window.WujiOverlay = (() => {
+window.ZhuziOverlay = (() => {
   let hostEl = null;
   const stack = [];
 
@@ -5765,25 +5760,25 @@ window.WujiOverlay = (() => {
   async function open(q) {
     if (!q || !q.bundlename || !q.name) return false;
 
-    let app = WujiApps.get(q.bundlename);
+    let app = ZhuziApps.get(q.bundlename);
     if (!app) return false;
 
     if (app._metaOnly) {
       if (!app._src) return false;
       try {
-        await WujiAppLoader.load(app._src, app.version);
+        await ZhuziAppLoader.load(app._src, app.version);
       } catch (e) {
-        console.error('[WujiOverlay] 加载失败', q.bundlename, e);
+        console.error('[ZhuziOverlay] 加载失败', q.bundlename, e);
         return false;
       }
-      app = WujiApps.get(q.bundlename);
+      app = ZhuziApps.get(q.bundlename);
     }
 
     if (!app || !Array.isArray(app.overlays)) return false;
 
     const def = app.overlays.find(o => o.name === q.name);
     if (!def) {
-      console.warn('[WujiOverlay] 未找到 overlay:', q.name);
+      console.warn('[ZhuziOverlay] 未找到 overlay:', q.name);
       return false;
     }
 
@@ -5809,7 +5804,7 @@ window.WujiOverlay = (() => {
 
     requestAnimationFrame(() => {
       try { def.mount?.(el, { data: entry.data, close: close }); }
-      catch (e) { console.error('[WujiOverlay] mount 失败', e); }
+      catch (e) { console.error('[ZhuziOverlay] mount 失败', e); }
     });
 
     return true;
@@ -5848,7 +5843,7 @@ window.WujiOverlay = (() => {
      - 顶部时间日期刷新
      - 横幅通知（3 秒自动消失 / 左右滑关闭 / 上滑打开通知中心 / 点击拉起）
    ========================================================= */
-window.WujiNotification = (() => {
+window.ZhuziNotification = (() => {
   const DAYS = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
 
   const listeners = new Set();
@@ -6026,7 +6021,7 @@ window.WujiNotification = (() => {
   function banner(record) {
     if (!record) return;
     if (!osEl || osEl.dataset.power !== 'running') return;
-    if (window.WujiOverlay?.isOpen) return;
+    if (window.ZhuziOverlay?.isOpen) return;
     if (window.PanelSystem?.isOpen) return;
 
     const os = window.OpenZhuzi.osRoot();
@@ -6038,7 +6033,7 @@ window.WujiNotification = (() => {
       os.appendChild(bannerEl);
     }
 
-    const app = WujiApps.get(record.bundlename);
+    const app = ZhuziApps.get(record.bundlename);
 
     bannerEl.innerHTML = `
       <div class="wj-banner__icon">${iconHtml(app?.icon || '')}</div>
@@ -6059,7 +6054,7 @@ window.WujiNotification = (() => {
     bannerEl.classList.add('is-show');
 
     const silent =
-      (window.WujiControlCenter?.getToggle?.('soundmode'))
+      (window.ZhuziControlCenter?.getToggle?.('soundmode'))
       ?? !!Store.get('wujios.soundmode', false);
 
     if (!silent) playSound();
@@ -6298,7 +6293,7 @@ window.WujiNotification = (() => {
 
     let html = '';
     for (const bundle of shown) {
-      const app = WujiApps.get(bundle);
+      const app = ZhuziApps.get(bundle);
       html += `<span class="statusbar-notif-icon">${iconHtml(app?.icon || '')}</span>`;
     }
     if (hasMore) {
@@ -6310,7 +6305,7 @@ window.WujiNotification = (() => {
   }
 
   function createItem(n) {
-    const app = WujiApps.get(n.bundlename);
+    const app = ZhuziApps.get(n.bundlename);
     const el = document.createElement('div');
     el.className = 'nc-item';
     el.dataset.key = n.bundlename + '::' + n.id;
@@ -6497,10 +6492,10 @@ window.WujiNotification = (() => {
 
 /* ===== merged: share.js ===== */
 /* =========================================================
-   share.js —— 橙子分享（WujiShare）P2P 文件分享
+   share.js —— 橙子分享（ZhuziShare）P2P 文件分享
 
    - 复用电话的 PeerJS peer（号码 = 电话运行时号码），不另建连接
-   - 号码直接取电话的 window.WujiPhoneNumber()，多标签页各读各的，不串号
+   - 号码直接取电话的 window.ZhuziPhoneNumber()，多标签页各读各的，不串号
    - 文件分片走 DataChannel，不经过任何服务器
    - 分享面板：应用级 route（类似 Android Activity），slide-up 转场
    - 面板样式全部内联（ShadowRoot 内 head 注入的样式穿透不了）
@@ -6518,15 +6513,15 @@ window.WujiNotification = (() => {
     /* ★ 直接取电话运行时的号码（电话 UI 显示的也是它），避免多标签页读
        localStorage 串号：各 tab 的 peer 号码独立，unavailable-id 换号后也一致。 */
     try {
-      const n = String(window.WujiPhoneNumber?.() || '').trim();
+      const n = String(window.ZhuziPhoneNumber?.() || '').trim();
       return NUM_RE.test(n) ? n : '';
     } catch { return ''; }
   }
-  function toast(msg) { try { WujiToast?.show?.(msg); } catch { } }
+  function toast(msg) { try { ZhuziToast?.show?.(msg); } catch { } }
   /* 橙子分享开关（独立于电话：关闭只影响文件接收/发送，不影响通话） */
   function isEnabled() {
     try {
-      if (window.WujiControlCenter?.getToggle) return !!WujiControlCenter.getToggle('orangeshare');
+      if (window.ZhuziControlCenter?.getToggle) return !!ZhuziControlCenter.getToggle('orangeshare');
       return Store.get('wujios.orangeshare', true) !== false;
     } catch { return false; }
   }
@@ -6535,7 +6530,7 @@ window.WujiNotification = (() => {
   const inbox = new Map();
 
   function peer() {
-    try { return window.WujiPhonePeer?.() || null; } catch { return null; }
+    try { return window.ZhuziPhonePeer?.() || null; } catch { return null; }
   }
 
   /* 收到发送请求：弹系统对话框询问是否接受 */
@@ -6547,7 +6542,7 @@ window.WujiNotification = (() => {
     }
     let ok = false;
     try {
-      const res = await WujiDialog.show({
+      const res = await ZhuziDialog.show({
         title: '橙子分享',
         content: `是否接受文件「${data.name || '文件'}」？`,
         buttons: [
@@ -6612,21 +6607,21 @@ window.WujiNotification = (() => {
     }
     try {
       const blob = new Blob(bufs, { type: mime || 'application/octet-stream' });
-      if (!window.WujiFileSystem?.add) throw new Error('文件系统不可用');
+      if (!window.ZhuziFileSystem?.add) throw new Error('文件系统不可用');
       const safe = String(name || '收到的文件').replace(/[\\/:*?"<>|]/g, '_');
       /* ★ 保留原文件名（不再加时间戳前缀）。
-         重名由 WujiFileSystem.add 的 underscore 风格自动处理：
+         重名由 ZhuziFileSystem.add 的 underscore 风格自动处理：
            a.png → a_1.png → a_2.png；无扩展名 a → a_1 */
       const fileName = safe;
       const file = new File([blob], safe, { type: blob.type });
       /* 图片存 Pictures，其它文件存 ChengziShare/（不存在则创建） */
       const isImage = /^image\//i.test(blob.type) || /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(safe);
       if (isImage) {
-        await WujiFileSystem.add(['Pictures'], file, { name: fileName, nameStyle: 'underscore' });
+        await ZhuziFileSystem.add(['Pictures'], file, { name: fileName, nameStyle: 'underscore' });
         try { window.dispatchEvent(new CustomEvent('wuji:photos-changed')); } catch { }
       } else {
-        try { await WujiFileSystem.mkdir([], 'ChengziShare'); } catch { }
-        await WujiFileSystem.add(['ChengziShare'], file, { name: fileName, nameStyle: 'underscore' });
+        try { await ZhuziFileSystem.mkdir([], 'ChengziShare'); } catch { }
+        await ZhuziFileSystem.add(['ChengziShare'], file, { name: fileName, nameStyle: 'underscore' });
       }
       toast(`已收到：${safe}`);
     } catch (e) {
@@ -6790,7 +6785,7 @@ window.WujiNotification = (() => {
 
   function onPeerReady(p, pid) { }
 
-  window.WujiShare = {
+  window.ZhuziShare = {
     getNumber, onData, onPeerReady,
     route: shareRoute, open,
     get isOpen() { return false; },
@@ -6803,7 +6798,7 @@ window.WujiNotification = (() => {
    dialog.js —— 全局对话框（挂载在「对应应用」内）
 
    用法：
-     WujiDialog.show({
+     ZhuziDialog.show({
        bundlename: 'com.openzhuzi.settings',
        title: '删除主题',
        content: '确定要删除主题「极光」吗？',
@@ -6814,7 +6809,7 @@ window.WujiNotification = (() => {
      }).then(res => { if (res === '删除') { ... } });
 
    带输入框：
-     WujiDialog.show({
+     ZhuziDialog.show({
        title: '重命名',
        input: { value: '旧名称', placeholder: '输入新名称' },
        buttons: [
@@ -6844,14 +6839,14 @@ window.WujiNotification = (() => {
        · 只在对应应用/窗口内居中显示
        · 切到别的应用时随之隐藏，切回来还在
        · backdrop 只覆盖该应用/窗口，不影响侧滑返回/多任务手势
-     - 宿主 Shell 通过 WujiDialog.setHostProvider(provider) 提供
+     - 宿主 Shell 通过 ZhuziDialog.setHostProvider(provider) 提供
        「当前应用根节点」；provider(bundle) 返回 { root, bundle } 或 null。
        找不到应用根节点时回退到 #os / body（系统级弹窗，如卸载确认）。
      - 有 bundlename 字段，应用被关闭/替换时通过 closeByBundle 自动关闭
      - dismissBySwipe()：侧滑返回手势优先关闭当前弹窗（resolve(null)）
      - 不再 stopPropagation 触摸事件 —— 手势交给系统正常处理
    ========================================================= */
-window.WujiDialog = (() => {
+window.ZhuziDialog = (() => {
   let active = null;          /* { backdrop, resolve, bundle } */
   let hostProvider = null;    /* function(bundle) -> { root, bundle } | null */
   let fallbackHost = null;    /* 系统级弹窗的兜底宿主 */
@@ -7040,7 +7035,7 @@ window.WujiDialog = (() => {
           try {
             msg = def.validate(rawValue, def.value) || '';
           } catch (err) {
-            console.error('[WujiDialog] validate 异常', err);
+            console.error('[ZhuziDialog] validate 异常', err);
             msg = '输入无效';
           }
           if (msg) {
@@ -7061,7 +7056,7 @@ window.WujiDialog = (() => {
 
         if (typeof def.action === 'function') {
           try { await def.action(out); }
-          catch (err) { console.error('[WujiDialog] action 失败', err); }
+          catch (err) { console.error('[ZhuziDialog] action 失败', err); }
         }
       }, true);
 
@@ -7222,7 +7217,7 @@ window.WujiDialog = (() => {
     }, DURATION);
   }
 
-  window.WujiToast = { show };
+  window.ZhuziToast = { show };
 })();
 
 /* ===== merged: themes/store_themes.js ===== */
@@ -7341,7 +7336,7 @@ window.STORE_THEMES = [
 /* =========================================================
    theme.js —— 主题引擎（Shadow DOM 版）
 
-   主题 = 一个 JS 文件，源码里调用 WujiTheme.define({...}) 注册。
+   主题 = 一个 JS 文件，源码里调用 ZhuziTheme.define({...}) 注册。
    加载方式：fetch 取源码 → new Function 在受限作用域内执行 →
    主题定义只落入本次的局部收件箱（不写 window、不插 <script> 标签），
    执行完销毁函数，内存里只保留当前主题的一份定义。切主题时重新请求。
@@ -7353,7 +7348,7 @@ window.STORE_THEMES = [
 
    状态栏由系统统一控制，主题无权修改。
    ========================================================= */
-window.WujiTheme = (() => {
+window.ZhuziTheme = (() => {
   const HOST_ID   = 'wallpaperHost';
   const STORE_KEY = 'theme.current';
   const DB_BUNDLE = 'com.openzhuzi.themes';
@@ -7451,7 +7446,7 @@ window.WujiTheme = (() => {
 
   /* 取主题源码并在受限作用域内执行：
      - 用 fetch 取文本，不插 <script> 标签；走浏览器正常 HTTP 缓存
-     - new Function 只在本次调用的参数里给它一个 WujiTheme.define，
+     - new Function 只在本次调用的参数里给它一个 ZhuziTheme.define，
        主题定义落入局部 inbox，不写 window.__WUJI_THEMES__
      - 函数执行完即弃，内存里只由 load() 保留 currentDef 一份 */
   async function fetchThemeDef(src) {
@@ -7467,9 +7462,9 @@ window.WujiTheme = (() => {
       },
     };
 
-    // 主题脚本里只需 WujiTheme；其余全局（document/Math/...）由 new Function
+    // 主题脚本里只需 ZhuziTheme；其余全局（document/Math/...）由 new Function
     // 的正常全局作用域解析，无需注入，从而不污染 window。
-    const fn = new Function('WujiTheme', code);
+    const fn = new Function('ZhuziTheme', code);
     fn(scopedTheme);
 
     /* ★ 主题 styles 里的 url('./themes/xxx/static.png') 是相对文档解析的，
@@ -7525,7 +7520,7 @@ window.WujiTheme = (() => {
     }
 
     if (!def) {
-      console.warn('[theme] 主题脚本没有调用 WujiTheme.define()', id);
+      console.warn('[theme] 主题脚本没有调用 ZhuziTheme.define()', id);
       return false;
     }
     currentDef = def;
@@ -7693,8 +7688,8 @@ window.PRELOAD_SCRIPTS = PRELOAD_SCRIPTS;
   const can = OZ.can;
 
   /* 控制中心：音量/亮度/开关。无该能力时读写 Store，保证设置项仍可用。 */
-  if (!window.WujiControlCenter) {
-    window.WujiControlCenter = {
+  if (!window.ZhuziControlCenter) {
+    window.ZhuziControlCenter = {
       getVolume: () => Store.get('wujios.volume', 60),
       setVolume: v => Store.set('wujios.volume', v),
       getBrightness: () => Store.get('wujios.brightness', 80),
@@ -7740,11 +7735,11 @@ window.PRELOAD_SCRIPTS = PRELOAD_SCRIPTS;
   }
 
   /* 多任务 / 边缘手势 / 桌面布局：无该能力时提供空实现 */
-  if (!window.WujiMultitask) {
-    window.WujiMultitask = { OOM_THRESHOLD: 6, create: () => ({ oomKill() { }, destroy() { } }) };
+  if (!window.ZhuziMultitask) {
+    window.ZhuziMultitask = { OOM_THRESHOLD: 6, create: () => ({ oomKill() { }, destroy() { } }) };
   }
-  if (!window.WujiEdgeGesture) {
-    window.WujiEdgeGesture = { create: () => ({ destroy() { } }) };
+  if (!window.ZhuziEdgeGesture) {
+    window.ZhuziEdgeGesture = { create: () => ({ destroy() { } }) };
   }
   if (!window.DesktopLayout) {
     window.DesktopLayout = { setReady() { }, init() { }, render() { } };
@@ -7752,43 +7747,43 @@ window.PRELOAD_SCRIPTS = PRELOAD_SCRIPTS;
 
   /* 门面挂到命名空间，便于新代码按能力取用 */
   OZ.capability = {
-    controlCenter: window.WujiControlCenter,
+    controlCenter: window.ZhuziControlCenter,
     panelSystem: window.PanelSystem,
     get ime() { return window.WJ_IME; },   // 动态：真实 ime.js 稍后加载
-    multitask: window.WujiMultitask,
-    edgeGesture: window.WujiEdgeGesture,
+    multitask: window.ZhuziMultitask,
+    edgeGesture: window.ZhuziEdgeGesture,
     desktopLayout: window.DesktopLayout,
   };
 })();
 
 /* =========================================================
    OpenZhuzi 命名空间装配
-   把合并进来的各模块挂到 OpenZhuzi.*（旧 window.WujiXxx 别名原样保留）
+   把合并进来的各模块挂到 OpenZhuzi.*（window.ZhuziXxx 新名称，无旧别名）
    ========================================================= */
 (() => {
   const OZ = window.OpenZhuzi;
   if (!OZ) return;
 
-  OZ.Apps          = window.WujiApps;
-  OZ.Navigation    = window.WujiNavigation;
-  OZ.Loader        = window.WujiAppLoader;
-  OZ.Installer     = window.WujiAppInstaller;
-  OZ.AppCode       = window.WujiAppCode;
+  OZ.Apps          = window.ZhuziApps;
+  OZ.Navigation    = window.ZhuziNavigation;
+  OZ.Loader        = window.ZhuziAppLoader;
+  OZ.Installer     = window.ZhuziAppInstaller;
+  OZ.AppCode       = window.ZhuziAppCode;
   OZ.AppStorage    = window.AppStorage;
   OZ.AppData       = window.AppData;
   OZ.Store         = window.Store;
-  OZ.FS            = window.WujiFileSystem;
-  OZ.Backup        = window.WujiBackup;
-  OZ.Dialog        = window.WujiDialog;
-  OZ.Toast         = window.WujiToast;
-  OZ.Overlay       = window.WujiOverlay;
-  OZ.Notification  = window.WujiNotification;
-  OZ.Share         = window.WujiShare;
-  OZ.Theme         = window.WujiTheme;
-  OZ.Life          = window.WujiLife;
-  OZ.Devices       = window.WujiDevices;
-  OZ.FileOpener    = window.WujiFileOpener;
-  OZ.LockClock     = window.WujiLockClock;
+  OZ.FS            = window.ZhuziFileSystem;
+  OZ.Backup        = window.ZhuziBackup;
+  OZ.Dialog        = window.ZhuziDialog;
+  OZ.Toast         = window.ZhuziToast;
+  OZ.Overlay       = window.ZhuziOverlay;
+  OZ.Notification  = window.ZhuziNotification;
+  OZ.Share         = window.ZhuziShare;
+  OZ.Theme         = window.ZhuziTheme;
+  OZ.Life          = window.ZhuziLife;
+  OZ.Devices       = window.ZhuziDevices;
+  OZ.FileOpener    = window.ZhuziFileOpener;
+  OZ.LockClock     = window.ZhuziLockClock;
 
   OZ.BUILTIN_APPS  = window.BUILTIN_APPS;
   OZ.PRELOAD_SCRIPTS = window.PRELOAD_SCRIPTS;

@@ -59,7 +59,7 @@
       let v = 60;
       try {
         if (window.HardwareUI?.getVolume) v = HardwareUI.getVolume();
-        else if (window.WujiControlCenter?.getVolume) v = WujiControlCenter.getVolume();
+        else if (window.ZhuziControlCenter?.getVolume) v = ZhuziControlCenter.getVolume();
         else v = Store.get('wujios.volume', 60);
       } catch { }
       return Math.max(0, Math.min(100, v));
@@ -506,7 +506,7 @@
   }
 
   /* ---------------- 注册应用 ---------------- */
-  WujiApps.registerInstalled({
+  ZhuziApps.registerInstalled({
     bundlename: BUNDLE,
     name: '接住星星',
     icon: './assets/catchstars.svg',

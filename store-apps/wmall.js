@@ -56,7 +56,7 @@
     `;
   }
 
-  WujiApps.registerInstalled({
+  ZhuziApps.registerInstalled({
     bundlename: 'com.wujinb.wmall',
     name: '吴际商城',
     icon: './assets/wmall.svg',
@@ -675,7 +675,7 @@
           })();
 
           try {
-            WujiNotification.publish({
+            ZhuziNotification.publish({
               bundlename: 'com.wujinb.wmall',
               id: 1001,
               title: '吴际商城',

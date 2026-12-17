@@ -1,4 +1,4 @@
-WujiTheme.define({
+ZhuziTheme.define({
   id: 'sea',
   name: '海景',
   version: '1.0.0',

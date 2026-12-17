@@ -1,6 +1,6 @@
 /* 吴际牛逼 —— 轻量主题：笑脸用 CSS 伪元素绘制，移动用 transform + CSS 变量 calc，
    JS 仅在状态变化时写一个 --p 变量（无 canvas / 无 SVG / 无逐帧布局）。 */
-WujiTheme.define({
+ZhuziTheme.define({
   id: 'wujiniubee',
   name: '吴际牛逼',
   version: '1.0.0',

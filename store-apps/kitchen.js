@@ -95,7 +95,7 @@
     await db().set(DB_KEY, s);
   }
 
-  WujiApps.registerInstalled({
+  ZhuziApps.registerInstalled({
     bundlename: BUNDLE,
     name: '牛奶厨房',
     icon: './assets/kitchen.svg',
@@ -670,7 +670,7 @@
                 const slots = getSlots();
                 const emptyIdx = slots.findIndex(s => s === null);
                 if (emptyIdx === -1) {
-                  WujiToast.show('槽位已满');
+                  ZhuziToast.show('槽位已满');
                   return;
                 }
                 state.inventory[id] -= 1;
@@ -770,7 +770,7 @@
                 state.inventory[id] = (state.inventory[id] || 0) + 1;
                 await saveState(state);
                 updateCoins();
-                WujiToast.show('购买成功');
+                ZhuziToast.show('购买成功');
                 if (navigator.vibrate) { try { navigator.vibrate(6); } catch { } }
                 renderShop();
               });
@@ -847,7 +847,7 @@
                 await saveState(state);
                 updateCoins();
                 if (navigator.vibrate) { try { navigator.vibrate([15, 30, 15]); } catch { } }
-                WujiToast.show(`签到成功 +${SIGN_IN_REWARD} 金币`);
+                ZhuziToast.show(`签到成功 +${SIGN_IN_REWARD} 金币`);
                 renderSignIn();
               });
             }

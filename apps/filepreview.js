@@ -1,7 +1,7 @@
 /* =========================================================
    apps/filepreview.js —— 文件预览（hidden）
    支持：图片 / 视频 / 音频 / 文本
-   声明 fileTypes，由 WujiFileOpener 分发调用
+   声明 fileTypes，由 ZhuziFileOpener 分发调用
    ========================================================= */
 (() => {
   const BUNDLE = 'com.openzhuzi.filepreview';
@@ -63,7 +63,7 @@
     });
   }
 
-  WujiApps.register({
+  ZhuziApps.register({
     bundlename: BUNDLE,
     name: '文件预览',
     icon: '../assets/filepreview.svg',
@@ -259,7 +259,7 @@
             setHead(file);
             showHint('加载中…');
 
-            if (!window.WujiFileSystem?.supported) {
+            if (!window.ZhuziFileSystem?.supported) {
               showHint('文件系统不可用');
               return;
             }
@@ -267,9 +267,9 @@
             let blob;
             try {
               /* ★ 统一入口：支持 /files 与 /system 的卷外绝对路径 */
-              blob = WujiFileSystem.readAny
-                ? await WujiFileSystem.readAny(file.path)
-                : await WujiFileSystem.read(file.path);
+              blob = ZhuziFileSystem.readAny
+                ? await ZhuziFileSystem.readAny(file.path)
+                : await ZhuziFileSystem.read(file.path);
             } catch (e) {
               console.warn('[filepreview] read failed', e);
               if (myToken === loadToken) showHint('读取失败');
@@ -282,7 +282,7 @@
               return;
             }
 
-            let kind = WujiFileSystem.kindOf(file.name);
+            let kind = ZhuziFileSystem.kindOf(file.name);
 
             /* ---------- 容器歧义探测 ----------
                webm / mp4 / ogg 既可能是音频也可能是视频，后缀分不出。
@@ -391,9 +391,9 @@
             if (!currentText) return;
             try {
               await navigator.clipboard.writeText(currentText);
-              try { window.WujiToast?.show?.('已复制'); } catch { }
+              try { window.ZhuziToast?.show?.('已复制'); } catch { }
             } catch {
-              try { window.WujiToast?.show?.('复制失败'); } catch { }
+              try { window.ZhuziToast?.show?.('复制失败'); } catch { }
             }
           });
 

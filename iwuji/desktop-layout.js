@@ -77,8 +77,8 @@ window.DesktopLayout = (() => {
      仅在 registryReady（restore 完成）后执行，避免把还没恢复的应用误清掉。 */
   function normalizeSlots() {
     if (!registryReady) return false;
-    const Apps = (typeof WujiApps !== 'undefined' && WujiApps)
-      || (typeof window !== 'undefined' && window.WujiApps) || null;
+    const Apps = (typeof ZhuziApps !== 'undefined' && ZhuziApps)
+      || (typeof window !== 'undefined' && window.ZhuziApps) || null;
     if (!Apps || !Apps.get) return false;
     const d = ensureData();
     let changed = false;
@@ -134,7 +134,7 @@ window.DesktopLayout = (() => {
       const onDesktop = new Set();
       d.pages.forEach(p => p.slots.forEach(s => { if (s) onDesktop.add(s); }));
 
-      const missing = WujiApps.visible()
+      const missing = ZhuziApps.visible()
         .map(a => a.bundlename)
         .filter(b => !onDesktop.has(b));
 
@@ -182,7 +182,7 @@ window.DesktopLayout = (() => {
           pageId: p.id,
           slots: slots.map(b => {
             if (!b) return null;
-            const meta = WujiApps.get(b);
+            const meta = ZhuziApps.get(b);
             if (!meta) return null;
             return { bundle: b, meta };
           }),

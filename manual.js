@@ -1,7 +1,7 @@
 /* =========================================================
    manual.js —— iWuji 快速入门指南（纸质说明书风格）
    ========================================================= */
-window.WujiManual = (() => {
+window.ZhuziManual = (() => {
   let hostEl = null;
   let backdropEl = null;
   let paperEl = null;
