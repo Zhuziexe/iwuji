@@ -4294,6 +4294,8 @@ window.ZhuziLockClock = (function () {
         n.style.position = '';
         n.style.left = '';
         n.style.top = '';
+        n.style.width = '';          /* 清掉 offset 等宽盒宽，避免污染 stack/normal */
+        n.style.textAlign = '';
         n.style.margin = '';
         n.style.transform = '';
         n.style.transformOrigin = '';
@@ -4471,35 +4473,35 @@ window.ZhuziLockClock = (function () {
     const ink = inkFor(weight);
     const sy = clamp(c.height, 1.0, 2.2, 1.0);
 
-    /* ================= 让 09 与 41 等宽（用户要求） =================
-       `09` 的 ink 宽是 0.934em、`41` 只有 0.838em（数字 1 天生窄），
-       同一个字号下两串数字实际占宽差 11%，看起来一大一小。
-       对策：只给 41 加 scaleX 把墨宽拉齐到与 09 相同即可。
-       ★ 用户明确说「墨迹没关系，只要等宽就行」→ 纵向不再做 ink 对齐，
-         两者共用同一个 scaleY，各自 ink 高的天然差异保留（更自然）。 */
-    const hourInkEm = ink.h[2] - ink.h[0];
-    const minuInkEm = ink.m[2] - ink.m[0];
-    const sxM = hourInkEm / minuInkEm;      // 41 横向拉齐到 09 的墨宽
-
-    /* 字号：两边各占相同墨宽，合计 = W*0.86 */
+    /* ================= 等宽居中（用户要求） =================
+       不再按「09:41」这组特定数字的墨迹来排版/居中：那样时间一变
+       （如 11:00、00:01），墨迹边界不同，整体就会左右漂移。
+       做法：把两位小时、两位分钟都放进「等宽单元格 cellW」，
+       数字用 tabular-nums 天生等宽，盒宽固定、与具体数字无关；
+       只做纵向 scaleY 拉高，X 方向绝不缩放。居中基于盒边界而非墨迹，
+       因此任何时间数字都占据完全相同的宽度、稳定居中。 */
     const TOTAL_W = W * 0.86;
     const gapX = W * 0.012;
-    const inkWSingle = (TOTAL_W - gapX) / 2;
-    const fs = inkWSingle / hourInkEm;
-
+    const cellW = (TOTAL_W - gapX) / 2;       // 每个两位数字的等宽盒宽（px）
+    /* wj-clock 字体 tabular 数字 advance = 0.5068em（wdth=25），
+       两位 = 1.0137em。让字号放大后正好铺满盒子，不溢出也不留白。 */
+    const ADV2 = 1.014;                        // 两位数字 advance（em，wdth=25 实测）
+    const fs = cellW / ADV2;                   // 两位数字 advance 恰好 = cellW
     const ytfi = ytfiFor(clamp(c.height, 1.0, 1.6, 1.0));
 
-    const setTimeStyle = (n, sx) => {
+    const setTimeStyle = n => {
       n.style.fontSize = fs + 'px';
       n.style.lineHeight = '1';
       n.style.fontWeight = weight;
+      n.style.fontVariantNumeric = 'tabular-nums';
+      n.style.textAlign = 'center';
       n.style.fontVariationSettings =
         `"YTFI" ${ytfi}, "wdth" ${WDTH_MIN}, "wght" ${weight}, "opsz" 14`;
-      n.style.transform = `scale(${sx}, ${sy})`;
+      n.style.transform = `scale(1, ${sy})`;
       n.style.transformOrigin = 'center center';
     };
-    setTimeStyle(hour, 1);
-    setTimeStyle(minu, sxM);
+    setTimeStyle(hour);
+    setTimeStyle(minu);
 
     /* 日期 / 星期：系统字体，不缩放。
        ★ 错开模式单独放大：日期比星期更大一点。
@@ -4526,15 +4528,10 @@ window.ZhuziLockClock = (function () {
        即 fs*((1-s)/2 + o*s) */
     const off = (o, s) => fs * ((1 - s) / 2 + o * s);
 
+    /* 纵向 ink 偏移仍需要（数字按 sy 拉高）；X 方向改用固定等宽盒，
+       不再用具体数字的墨迹左右边界，避免时间变化时居中漂移。 */
     const hInkT_v = off(ink.h[1], sy);
     const hInkB_v = off(ink.h[3], sy);
-    const hInkL_v = off(ink.h[0], 1);
-    const hInkR_v = off(ink.h[2], 1);
-
-    const mInkT_v = off(ink.m[1], sy);
-    const mInkB_v = off(ink.m[3], sy);
-    const mInkL_v = off(ink.m[0], sxM);
-    const mInkR_v = off(ink.m[2], sxM);
 
     /* 系统字体日期/星期 ink 留白（line-height:1 下汉字约占 0.86）。
        ★ 日期与星期字号现在不同，必须各算一套，否则日期会压到 09/41。 */
@@ -4608,26 +4605,34 @@ window.ZhuziLockClock = (function () {
 
     const blockH = minuInkBottomVis;
 
-    /* --- X 方向 --- */
-    const hourLeft = 0;
-    const minuInkLeftTarget = (hourLeft + hInkR_v) + gapX;
-    const minuLeft = minuInkLeftTarget - mInkL_v;
+    /* --- X 方向：等宽单元格，与具体数字无关 ---
+       hour / minu 各占 cellW 固定盒，盒内数字居中（tabular-nums）。
+       盒宽相等 ⇒ 无论小时/分钟是什么数字，占位完全相同。 */
+    const hourLeft = 0;                              // 小时盒左缘
+    const hourRight = hourLeft + cellW;              // 小时盒右缘
+    const minuLeft = hourRight + gapX;               // 分钟盒左缘
+    const minuRight = minuLeft + cellW;              // 分钟盒右缘
 
-    const weekLeft = (hourLeft + hInkR_v) + weekGapX;
-    const dateInkRightTarget = minuInkLeftTarget - dateGapX;   // 日期 ink 右缘目标
-    const dateLeft = dateInkRightTarget - dW;
+    /* 星期贴在小时盒右侧，日期贴在分钟盒左侧（用真实文字宽度） */
+    const weekLeft = hourRight + weekGapX;
+    const dateLeft = minuLeft - dateGapX - dW;
 
-    /* --- 整块水平居中（日期按真实宽度参与，不再用假设的 SM_INK_B） --- */
-    const inkLeft = Math.min(hourLeft + hInkL_v, minuLeft + mInkL_v, weekLeft, dateLeft);
-    const inkRight = Math.max(hourLeft + hInkR_v, minuLeft + mInkR_v, weekLeft + wW, dateLeft + dW);
-    const baseX = (W - (inkRight - inkLeft)) / 2 - inkLeft;
+    /* --- 整块水平居中：基于等宽盒 / 文字的真实包围盒，与墨迹无关 --- */
+    const boxLeft = Math.min(hourLeft, minuLeft, weekLeft, dateLeft);
+    const boxRight = Math.max(hourRight, minuRight, weekLeft + wW, dateLeft + dW);
+    const baseX = (W - (boxRight - boxLeft)) / 2 - boxLeft;
 
-    setAbs(hour, { left: (hourLeft + baseX) + 'px', top: hourTop + 'px' });
-    setAbs(minu, { left: (minuLeft + baseX) + 'px', top: minuTop + 'px' });
+    /* 数字盒本身宽度 = cellW，盒内居中 → 视觉中心 = 盒中心 */
+    const setBox = (n, left) => setAbs(n, {
+      left: (left + baseX) + 'px', top: (n === hour ? hourTop : minuTop) + 'px',
+      width: cellW + 'px',
+    });
+    setBox(hour, hourLeft);
+    setBox(minu, minuLeft);
     setAbs(weekEl, { left: (weekLeft + baseX) + 'px', top: weekTop + 'px' });
     setAbs(dateEl, { left: (dateLeft + baseX) + 'px', top: dateTop + 'px' });
 
-    root.dataset.lkcBlockW = Math.round(inkRight - inkLeft);
+    root.dataset.lkcBlockW = Math.round(boxRight - boxLeft);
     root.dataset.lkcBlockH = Math.round(blockH);
 
     root.style.transform = 'none';

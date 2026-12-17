@@ -418,6 +418,10 @@
         margin: 0 -22px;              /* 撑满整行 */
         padding-left: 22px; padding-right: 22px;
       }
+      /* 锁屏时钟入口页没有 wj-titlebar，顶部自行让开状态栏 */
+      .lockclock-entry-page {
+        padding-top: calc(var(--statusbar-h) + 10px);
+      }
       .settings-section {
         flex: 0 0 auto;
         border-radius: 20px;
@@ -2725,7 +2729,7 @@
 
         render() {
           return `
-            <div class="settings-page">
+            <div class="settings-page lockclock-entry-page">
               <div class="wj-title">锁屏时钟</div>
 
               <div class="lkc-preview-wrap" id="lkcPreviewEntry"></div>
