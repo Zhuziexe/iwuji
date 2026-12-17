@@ -18,7 +18,7 @@
           "id": "white",
           "text": "牛逼白",
           "image": "./assets/com.wujinb.wmall/iwuji_white.png",
-          "buyable": true
+          "buyable": false
         },
         {
           "id": "black",
@@ -61,13 +61,13 @@
           "id": "red",
           "text": "牛逼红",
           "image": "./assets/com.wujinb.wmall/iwuji_neo_red.png",
-          "buyable": true
+          "buyable": false
         },
         {
           "id": "white",
           "text": "牛逼白",
           "image": "./assets/com.wujinb.wmall/iwuji_neo_white.png",
-          "buyable": true
+          "buyable": false
         },
         {
           "id": "purple",
@@ -124,7 +124,7 @@
       "name": "iWuji快充充电器",
       "shop": "iWuji官方旗舰店",
       "price": 79,
-      "buyable": false
+      "buyable": true
     },
     {
       "id": "iwuji_case",
