@@ -1053,15 +1053,39 @@
     var t = getInput(e);
     if (!t) return;
     var isNewField = (state.el !== t);
-    // 切换到新字段时重置输入法状态（原 focusin 逻辑），避免串字串。
+    // 切换到新字段：直接把旧框的完整文本（含未上屏内容）写回旧框 DOM。
+    // 不依赖 flushInput/applyValue 的渲染链——那条链在切框时序里会把旧框清空。
+    if (isNewField && state.el) {
+      try {
+        var old = state.el;
+        var pending = state.shown
+          ? (state.composing || (state.mode === MODE.CN9 ? state.digits : ''))
+          : '';
+        var finalText = state.base || '';
+        if (pending) {
+          finalText = state.base.slice(0, state.cursor) + pending + state.base.slice(state.cursor);
+        }
+        // 直接写 DOM，绕过 renderFieldDiv 的 caret/:empty 逻辑，保证文本一定留下
+        if (isFieldDiv(old)) {
+          old.textContent = finalText;
+          old.classList.remove('wj-ime-open');
+        } else if (typeof old.value === 'string') {
+          old.value = finalText;
+        }
+        // 清空 IME 内部状态，不调用任何会改 DOM 的函数
+        state.composing = ''; state.digits = ''; state.segs = null;
+        state.segIdx = 0; state.keyPos = 0;
+        state.shown = false;
+      } catch (e) {}
+    }
+    // 新字段：从它自己的 DOM 读文本作为 base
     if (isNewField) {
       state.base = isFieldDiv(t) ? (t.textContent || '') : (t.value || '');
       state.composing = ''; state.digits = ''; state.segs = null;
       state.segIdx = 0; state.keyPos = 0; state.cursorMoved = false;
-      // ★ data-wj-ime-mode="num" → 弹出纯数字键盘（ZhuziDialog 数字输入模式）
       var wanted = t.getAttribute && t.getAttribute('data-wj-ime-mode');
-      if (wanted === 'num') setMode(MODE.NUM);
-      else if (state.mode === MODE.NUM) setMode(MODE.CN9);
+      if (wanted === 'num') state.mode = MODE.NUM;
+      else if (state.mode === MODE.NUM) state.mode = MODE.CN9;
     }
     // ★ 自绘 div：必须在 showIME（弹键盘/压缩 appView，会改变布局）之前，
     //   用点击的原始视口坐标算出光标位置。否则坐标对应的是旧布局，命中会错位
