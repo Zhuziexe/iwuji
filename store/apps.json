@@ -259,13 +259,13 @@
       "src": "./store-apps/reader.js"
     },
     {
-      "bundle": "com.wujinb.mc",
-      "name": "吴际MC",
+      "bundle": "com.yangtao.mc",
+      "name": "杨桃MC",
       "icon": "./assets/mc.svg",
-      "version": "2.1.4",
-      "author": "Wuji",
-      "description": "吴际MC官方正版",
-      "longdescription": "在iWuji里面玩游戏?你的CPU要炸了!",
+      "version": "2.6.1",
+      "author": "Yangtao",
+      "description": "杨桃MC官方正版",
+      "longdescription": "在iWuji里面玩3D游戏?你的GPU要炸了!",
       "src": "./store-apps/mc.js",
       "devices": [
         "iwuji"
