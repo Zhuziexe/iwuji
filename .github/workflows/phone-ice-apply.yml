@@ -1,0 +1,40 @@
+name: Apply phone ICE patch
+
+on:
+  push:
+    branches: [chore/phone-ice-servers]
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: chore/phone-ice-servers
+      - name: Patch apps/phone.js
+        shell: bash
+        run: |
+          set -euo pipefail
+          if grep -q 'ICE_SERVERS' apps/phone.js; then
+            echo "already patched, nothing to do"
+            exit 0
+          fi
+          sed -i '/const PEERJS_CDN/r .github/ice-block.txt' apps/phone.js
+          sed -i "s/try { peer = new window.Peer(id); }/try { peer = new window.Peer(id, { config: { iceServers: ICE_SERVERS } }); }/" apps/phone.js
+          sed -i "s/version: '2.3.5'/version: '2.3.6'/" apps/phone.js
+          grep -q 'iceServers: ICE_SERVERS' apps/phone.js
+          node --check apps/phone.js
+      - name: Commit and clean up
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git rm -q .github/workflows/phone-ice-apply.yml .github/ice-block.txt
+          git add -A
+          git commit -m 'feat(phone): 改用多源 STUN 列表（2.3.6）'
+          git push origin HEAD:chore/phone-ice-servers
