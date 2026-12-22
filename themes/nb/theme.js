@@ -3,16 +3,7 @@
 ZhuziTheme.define({
   id: 'wujiniubee',
   name: '吴际牛逼',
-  version: '1.0.0',
-
-  vars: {
-    '--wj-lock-time-color': '#ffffff',
-    '--wj-lock-time-bg': 'none',
-    '--wj-lock-time-fill': '#ffffff',
-    '--wj-lock-time-filter': 'none',
-    '--wj-lock-date-color': '#ffffff',
-    '--wj-lock-date-shadow': '0 1px 6px rgba(0,0,0,.4)',
-  },
+  version: '1.0.0',
 
   styles: `
     :host { display: block; }

@@ -1,17 +1,7 @@
 ZhuziTheme.define({
   id: 'sunrise',
   name: '日出',
-  version: '1.0.0',
-
-  vars: {
-  /* 日出：暖色调锁屏时钟 */
-  '--wj-lock-time-color': '#ffe9c0',
-  '--wj-lock-time-bg': 'none',
-  '--wj-lock-time-fill': '#ffe9c0',
-  '--wj-lock-time-filter': 'drop-shadow(0 2px 14px rgba(255,180,100,.55))',
-  '--wj-lock-date-color': '#ffe9c0',
-  '--wj-lock-date-shadow': '0 1px 8px rgba(180, 100, 40, .55)',
-},
+  version: '1.0.0',
 
   styles: `
     :host { display: block; }

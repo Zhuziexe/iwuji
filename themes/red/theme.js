@@ -3,13 +3,7 @@
 ZhuziTheme.define({
   id: 'niu-red',
   name: '牛逼红',
-  version: '1.0.0',
-
-  vars: {
-    '--wj-lock-time-color': '#ffffff',
-    '--wj-lock-date-color': '#ffdfe6',
-    '--wj-lock-date-shadow': '0 1px 6px rgba(60, 4, 16, .8)',
-  },
+  version: '1.0.0',
 
   styles: `
     :host { display: block; }

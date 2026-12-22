@@ -3941,36 +3941,35 @@ window.ZhuziLockClock = (function () {
   }
   const rgbCss = c => `rgb(${c.r}, ${c.g}, ${c.b})`;
 
-  /* 从主题 vars 里拿 lockcolor（主题定义的 --wj-lock-time-color） */
-  function themeLockColor() {
-    try {
-      const v = getComputedStyle(document.documentElement)
-        .getPropertyValue('--wj-lock-time-color').trim();
-      return hexToRgb(v);
-    } catch { return null; }
+  /* 校验/规范化主题 auto-color：支持 #rgb、#rrggbb、#rrggbbaa、rgb()、rgba()（可含透明度）。
+     不合法或未指定 → 返回 null。 */
+  function parseAutoColor(v) {
+    const s = String(v == null ? '' : v).trim();
+    if (!s) return null;
+    if (/^#[0-9a-f]{3}$/i.test(s) || /^#[0-9a-f]{6}$/i.test(s) || /^#[0-9a-f]{8}$/i.test(s)) return s;
+    const m = s.match(/^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*(?:,\s*([\d.]+)\s*)?\)$/i);
+    if (!m) return null;
+    const r = +m[1], g = +m[2], b = +m[3];
+    const a = m[4] !== undefined ? +m[4] : 1;
+    if (![r, g, b].every(x => x >= 0 && x <= 255) || !(a >= 0 && a <= 1)) return null;
+    return a >= 1 ? `rgb(${r}, ${g}, ${b})` : `rgba(${r}, ${g}, ${b}, ${a})`;
   }
 
-  /* 当前主题的元信息：优先用 ZhuziTheme.current（最权威），
-     再退回 Store。★ 不 fallback 到 pool[0]，否则永远是「牛逼蓝」。 */
-  function currentThemeMeta() {
-    let id = '';
-    try { id = window.ZhuziTheme?.current || ''; } catch { }
-    if (!id) { try { id = window.Store?.get?.('theme.current', '') || ''; } catch { } }
-    if (!id) return null;
-    const pools = [window.SYSTEM_THEMES, window.STORE_THEMES];
-    for (const pool of pools) {
-      if (!Array.isArray(pool)) continue;
-      const m = pool.find(t => t && t.id === id);
-      if (m) return m;
-    }
-    return null;
+  /* 从当前已加载主题的定义里拿 auto-color（主题脚本可指定实色或半透明色，仅 auto 模式生效）。
+     不指定 → 返回 null → 走壁纸自动取色。绝不影响用户手动选择的 white/glass。
+     颜色配置随主题脚本走，运行时不依赖任何市场清单。 */
+  function themeAutoColor() {
+    let def = null;
+    try { def = window.ZhuziTheme?.getDef?.() || null; } catch { }
+    if (!def) return null;
+    return parseAutoColor(def['auto-color'] || def.autoColor || '');
   }
 
   /* 壁纸的真实图片 URL（用于取色）：
-     优先当前主题的 storeimg；否则从实时壁纸 DOM 里的 background url 提取。 */
+     从实时壁纸 DOM 里的 background url 提取（图片主题自带 url(...)）。
+     CSS 主题没有图片 URL → 取色返回空 → 走白色兜底；
+     需要指定颜色的主题用自身 auto-color 字段（见 themeAutoColor）。 */
   function wallpaperImageUrl() {
-    const meta = currentThemeMeta();
-    if (meta && meta.storeimg) return meta.storeimg;
     try {
       const host = document.getElementById('wallpaperHost');
       const html = host?.shadowRoot?.innerHTML || '';
@@ -4027,11 +4026,14 @@ window.ZhuziLockClock = (function () {
     if (c.color === 'glass') {
       return { color: 'rgba(255,255,255,.82)', textShadow: 'none', mode: 'glass' };
     }
-    /* auto：优先壁纸取色，退回主题 lockcolor，再退回白。
-       ★ 混白 0.74（原 0.62）：更亮、更通透，弱化壁纸本身的色相干扰，
-         配合无阴影无边框 → 扁平磨砂感 */
-    let base = await wallpaperAvgColor();
-    if (!base) base = themeLockColor();
+    /* auto：主题指定 auto-color 时直接用该颜色（支持实色/半透明）；
+       否则从壁纸自动取色再混白 0.74（更亮更通透，扁平磨砂感）。
+       本分支只在用户选择 auto 时进入，绝不覆盖 white/glass 的用户选择。 */
+    const specified = themeAutoColor();
+    if (specified) {
+      return { color: specified, textShadow: 'none', mode: 'auto' };
+    }
+    const base = await wallpaperAvgColor();
     const mixed = mixWithWhite(base || { r: 255, g: 255, b: 255 }, WHITE_MIX);
     return { color: rgbCss(mixed), textShadow: 'none', mode: 'auto' };
   }
@@ -4419,7 +4421,10 @@ window.ZhuziLockClock = (function () {
            ★ 下限保护 clamp 到 0：h=1 时视觉墨底本来就低于盒底，
              metaLift 会把 margin 算成负数 → 日期会顶进数字里。 */
         const visualBottom = fs * inkB * scaleY;
-        const extraOverflow = Math.max(0, visualBottom - fs);
+        /* 间距固定为「最小字高 scaleY=1」时的值：以 fs*inkB 为基准算溢出，
+           字高再大也只补相对基准的增量 → 视觉墨底→meta 的间距恒定。 */
+        const baseVisualBottom = fs * inkB;
+        const extraOverflow = Math.max(0, visualBottom - baseVisualBottom);
         meta.style.marginTop =
           Math.max(0, extraOverflow + W * 0.035 - metaLift) + 'px';
         meta.style.gap = (W * 0.02) + 'px';
@@ -4663,8 +4668,8 @@ window.ZhuziLockClock = (function () {
     /* 全部无阴影：扁平磨砂观感（auto 异步取壁纸色后只覆盖 color） */
     if (c.color === 'white') return { color: '#ffffff', textShadow: 'none' };
     if (c.color === 'glass') return { color: 'rgba(255,255,255,.82)', textShadow: 'none' };
-    const t = themeLockColor();
-    return { color: t ? rgbCss(mixWithWhite(t, WHITE_MIX)) : '#ffffff', textShadow: 'none' };
+    const t = themeAutoColor();
+    return { color: t || '#ffffff', textShadow: 'none' };
   }
 
   /* ---------------- 实时锁屏绑定 ---------------- */
@@ -7229,7 +7234,7 @@ window.ZhuziDialog = (() => {
 /* =========================================================
    主题清单
    SYSTEM_THEMES：内置主题（随 OS 发布，不可删除）
-   STORE_THEMES ：主题市场（需下载）
+   主题市场清单（需下载）由「主题」应用自行 fetch themes/themes.json，运行时不再存放。
    注意：src 指向 .js（主题脚本），不再是 .html
 
    ★ 轻量主题约定（务必遵守）：
@@ -7283,59 +7288,8 @@ window.SYSTEM_THEMES = [
   },
 ];
 
-window.STORE_THEMES = [
-  {
-    id: 'bamboo',
-    name: '竹林',
-    author: 'Zhuzi',
-    version: '1.0.0',
-    description: '竹林',
-    longdescription: '竹林壁纸',
-    src:      'themes/bamboo/theme.js',
-    storeimg: window.OpenZhuzi.resolve('themes/bamboo/static.webp')
-  },
-  {
-    id: 'wujiniubee',
-    name: '吴际牛逼',
-    author: 'Wuji',
-    version: '1.0.0',
-    description: '吴际牛逼',
-    longdescription: '有 点 牛 逼',
-    src:      'themes/nb/theme.js',
-    storeimg: 'data:image/svg+xml;utf8,' + encodeURIComponent(
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 80">
-        <defs><radialGradient id="f" cx="38%" cy="30%" r="80%">
-          <stop offset="0%" stop-color="#fff1a0"/><stop offset="100%" stop-color="#f2bb16"/>
-        </radialGradient></defs>
-        <rect width="60" height="80" fill="#955809"/>
-        <circle cx="30" cy="42" r="20" fill="url(#f)" stroke="#000" stroke-width="3"/>
-        <circle cx="23" cy="37" r="2.4" fill="#000"/><circle cx="37" cy="37" r="2.4" fill="#000"/>
-        <path d="M18 44 Q30 60 42 44" fill="none" stroke="#000" stroke-width="3" stroke-linecap="round"/>
-      </svg>`
-    ),
-  },
-  {
-    id: 'sunrise',
-    name: '日出',
-    author: 'Wuji',
-    version: '1.0.0',
-    description: '晨曦初露',
-    longdescription: '纯 CSS 绘制的日出，解锁时太阳升起、天空变亮。',
-    src:      'themes/sunrise/theme.js',
-    storeimg: 'data:image/svg+xml;utf8,' + encodeURIComponent(
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 80">
-        <defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%"  stop-color="#3a2a4a"/>
-          <stop offset="50%" stop-color="#d47a5a"/>
-          <stop offset="100%" stop-color="#ffd9a0"/>
-        </linearGradient></defs>
-        <rect width="60" height="80" fill="url(#s)"/>
-        <circle cx="30" cy="52" r="14" fill="#ffd76a"/>
-        <rect y="58" width="60" height="22" fill="#1a1020"/>
-      </svg>`
-    ),
-  },
-];
+/* 主题市场清单由「主题」应用自行 fetch themes/themes.json，运行时不再存放。
+   系统主题（SYSTEM_THEMES）仍由运行时提供，供主题引擎/设置页使用。 */
 
 /* ===== merged: theme.js ===== */
 /* =========================================================
@@ -7358,15 +7312,9 @@ window.ZhuziTheme = (() => {
   const STORE_KEY = 'theme.current';
   const DB_BUNDLE = 'com.openzhuzi.themes';
 
-  /* ★ 主题只能设置锁屏时钟/日期相关的变量 */
-  const THEME_ALLOWED_VARS = new Set([
-    '--wj-lock-time-color',
-    '--wj-lock-time-bg',
-    '--wj-lock-time-fill',
-    '--wj-lock-time-filter',
-    '--wj-lock-date-color',
-    '--wj-lock-date-shadow',
-  ]);
+  /* ★ 锁屏时钟/日期颜色已改由主题元信息的 auto-color 或系统自动取色决定，
+     主题不再通过 CSS 变量干预颜色 → 这里不再允许任何颜色变量。 */
+  const THEME_ALLOWED_VARS = new Set([]);
 
   let hostEl = null;
   let shadow = null;
@@ -7641,6 +7589,8 @@ window.ZhuziTheme = (() => {
     post,
     postProgress,
     get current() { return currentId; },
+    /* 供锁屏时钟读取主题自带的颜色配置（如 auto-color） */
+    getDef() { return currentDef; },
   };
 })();
 
@@ -7655,7 +7605,7 @@ const BUILTIN_APPS = [
     { bundlename: 'com.openzhuzi.recorder', name: '录音机', icon: './assets/recorder.svg', src: 'apps/recorder.js', version: '1.1.1' },
     { bundlename: 'com.openzhuzi.zhuzigallery', name: '应用市场', icon: './assets/zhuzigallery.svg', src: 'apps/zhuzigallery.js', version: '1.0.8' },
     { bundlename: 'com.openzhuzi.calculator', name: '计算器', icon: './assets/calculator.svg', src: 'apps/calculator.js', version: '1.0.2' },
-    { bundlename: 'com.openzhuzi.themes', name: '主题', icon: './assets/themes.svg', src: 'apps/themes.js', version: '1.0.2' },
+    { bundlename: 'com.openzhuzi.themes', name: '主题', icon: './assets/themes.svg', src: 'apps/themes.js', version: '1.0.3' },
     { bundlename: 'com.openzhuzi.taskmgr', name: '任务管理器', icon: './assets/taskmgr.svg', src: 'apps/taskmgr.js', version: '1.0.1', devices: ['pc'] },
     { bundlename: 'com.openzhuzi.files', name: '文件管理', icon: './assets/files.svg', src: 'apps/files.js', version: '1.5.2' },
     {
@@ -7793,5 +7743,4 @@ window.PRELOAD_SCRIPTS = PRELOAD_SCRIPTS;
   OZ.BUILTIN_APPS  = window.BUILTIN_APPS;
   OZ.PRELOAD_SCRIPTS = window.PRELOAD_SCRIPTS;
   OZ.SYSTEM_THEMES = window.SYSTEM_THEMES;
-  OZ.STORE_THEMES  = window.STORE_THEMES;
 })();

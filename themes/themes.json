@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-22",
+  "themes": [
+    {
+      "id": "bamboo",
+      "name": "竹林",
+      "author": "Zhuzi",
+      "version": "1.0.0",
+      "description": "竹林",
+      "longdescription": "竹林壁纸",
+      "src": "themes/bamboo/theme.js",
+      "storeimg": "themes/bamboo/static.webp"
+    },
+    {
+      "id": "fish",
+      "name": "小鱼",
+      "author": "Zhuzi",
+      "version": "1.0.0",
+      "description": "小鱼",
+      "longdescription": "小鱼壁纸",
+      "src": "themes/fish/theme.js",
+      "storeimg": "themes/fish/static.webp",
+      "auto-color": "#eef5fb"
+    },
+    {
+      "id": "wujiniubee",
+      "name": "吴际牛逼",
+      "author": "Wuji",
+      "version": "1.0.0",
+      "description": "吴际牛逼",
+      "longdescription": "有 点 牛 逼",
+      "src": "themes/nb/theme.js",
+      "storeimg": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2060%2080%22%3E%3Cdefs%3E%3CradialGradient%20id%3D%22f%22%20cx%3D%2238%25%22%20cy%3D%2230%25%22%20r%3D%2280%25%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23fff1a0%22%2F%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23f2bb16%22%2F%3E%3C%2FradialGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%2260%22%20height%3D%2280%22%20fill%3D%22%23955809%22%2F%3E%3Ccircle%20cx%3D%2230%22%20cy%3D%2242%22%20r%3D%2220%22%20fill%3D%22url(%23f)%22%20stroke%3D%22%23000%22%20stroke-width%3D%223%22%2F%3E%3Ccircle%20cx%3D%2223%22%20cy%3D%2237%22%20r%3D%222.4%22%20fill%3D%22%23000%22%2F%3E%3Ccircle%20cx%3D%2237%22%20cy%3D%2237%22%20r%3D%222.4%22%20fill%3D%22%23000%22%2F%3E%3Cpath%20d%3D%22M18%2044%20Q30%2060%2042%2044%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E"
+    },
+    {
+      "id": "sunrise",
+      "name": "日出",
+      "author": "Wuji",
+      "version": "1.0.0",
+      "description": "晨曦初露",
+      "longdescription": "纯 CSS 绘制的日出，解锁时太阳升起、天空变亮。",
+      "src": "themes/sunrise/theme.js",
+      "storeimg": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2060%2080%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22s%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%233a2a4a%22%2F%3E%3Cstop%20offset%3D%2250%25%22%20stop-color%3D%22%23d47a5a%22%2F%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23ffd9a0%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%2260%22%20height%3D%2280%22%20fill%3D%22url(%23s)%22%2F%3E%3Ccircle%20cx%3D%2230%22%20cy%3D%2252%22%20r%3D%2214%22%20fill%3D%22%23ffd76a%22%2F%3E%3Crect%20y%3D%2258%22%20width%3D%2260%22%20height%3D%2222%22%20fill%3D%22%231a1020%22%2F%3E%3C%2Fsvg%3E"
+    },
+    {
+      "id": "starlake",
+      "name": "星空湖畔",
+      "author": "Zhuzi",
+      "version": "1.0.0",
+      "description": "星空下的湖畔",
+      "longdescription": "深蓝星空、松林与静湖，繁星在湖面泛起微光。",
+      "src": "themes/starlake/theme.js",
+      "storeimg": "themes/starlake/static.webp"
+    },
+    {
+      "id": "aurora",
+      "name": "极光",
+      "author": "Zhuzi",
+      "version": "1.0.0",
+      "description": "流动的极光",
+      "longdescription": "冷青绿与紫色极光在夜空缓缓流动，底部雪山静立。",
+      "src": "themes/aurora/theme.js",
+      "storeimg": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2060%2080%22%3E%0A%20%20%3Cdefs%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22sky%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23060d24%22%2F%3E%3Cstop%20offset%3D%2260%25%22%20stop-color%3D%22%23122a44%22%2F%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%230a1526%22%2F%3E%0A%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22band%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22rgba(80%2C255%2C190%2C0)%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%2235%25%22%20stop-color%3D%22rgba(80%2C255%2C190%2C.55)%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%2260%25%22%20stop-color%3D%22rgba(150%2C180%2C255%2C.5)%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22rgba(200%2C140%2C255%2C0)%22%2F%3E%0A%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%3C%2Fdefs%3E%0A%20%20%3Crect%20width%3D%2260%22%20height%3D%2280%22%20fill%3D%22url(%23sky)%22%2F%3E%0A%20%20%3Cpath%20d%3D%22M0%208%20Q30%2030%2060%2014%20L60%2046%20Q30%2062%200%2040Z%22%20fill%3D%22url(%23band)%22%20opacity%3D%22.85%22%2F%3E%0A%20%20%3Cpath%20d%3D%22M0%2022%20Q30%2044%2060%2028%20L60%2052%20Q30%2068%200%2050Z%22%20fill%3D%22url(%23band)%22%20opacity%3D%22.5%22%2F%3E%0A%20%20%3Cpath%20d%3D%22M0%2038%20Q30%2058%2060%2042%20L60%2060%20Q30%2076%200%2060Z%22%20fill%3D%22url(%23band)%22%20opacity%3D%22.35%22%2F%3E%0A%3C%2Fsvg%3E",
+      "auto-color": "#5fa89b"
+    },
+    {
+      "id": "starryblue",
+      "name": "星韵蓝",
+      "author": "Zhuzi",
+      "version": "1.0.0",
+      "description": "深蓝星空",
+      "longdescription": "深蓝星球与星尘，静谧而深邃。",
+      "src": "themes/starryblue/theme.js",
+      "storeimg": "themes/starryblue/static.webp"
+    },
+    {
+      "id": "poetry",
+      "name": "诗野千里",
+      "author": "Zhuzi",
+      "version": "1.0.0",
+      "description": "青绿波纹",
+      "longdescription": "青绿与蓝白交织的抽象波纹，清朗开阔。",
+      "src": "themes/poetry/theme.js",
+      "storeimg": "themes/poetry/static.webp",
+      "auto-color": "rgba(255,255,255,.82)"
+    }
+  ]
+}

@@ -2,7 +2,61 @@
   const BUNDLE = 'com.openzhuzi.themes';
 
   const SYSTEM_THEMES = () => Array.isArray(window.SYSTEM_THEMES) ? window.SYSTEM_THEMES : [];
-  const STORE_THEMES  = () => Array.isArray(window.STORE_THEMES)  ? window.STORE_THEMES  : [];
+  /* 主题市场自行 fetch themes/themes.json —— 不依赖 openzhuzi.js 的新 API，
+     这样即使运行时是旧缓存（没整页刷新），主题市场仍能读到最新主题清单。
+     用 OpenZhuzi.resolve 按仓库根解析（该 API 一直是旧运行时就有的）。 */
+  let storeCache = null;
+  async function fetchStoreThemes(force) {
+    if (!force && Array.isArray(storeCache) && storeCache.length) return storeCache.slice();
+    try {
+      const R = window.OpenZhuzi && window.OpenZhuzi.resolve
+        ? window.OpenZhuzi.resolve : p => '../' + String(p).replace(/^\.\//, '');
+      const url = R('themes/themes.json') + '?t=' + Date.now();
+      const res = await fetch(url, { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const raw = await res.json();
+      const list = Array.isArray(raw && raw.themes) ? raw.themes : [];
+      /* storeimg 相对路径按仓库根解析（data: URL 原样保留） */
+      const norm = list.map(t => {
+        const c = { ...t };
+        if (c.storeimg && !/^(data:|https?:|blob:|#)/i.test(c.storeimg)) {
+          c.storeimg = R(c.storeimg);
+        }
+        return c;
+      });
+      storeCache = norm;
+      return norm.slice();
+    } catch (e) {
+      console.warn('[themes] fetch 主题清单失败', e);
+      return Array.isArray(storeCache) ? storeCache.slice() : [];
+    }
+  }
+
+  /* 渲染主题卡片并绑定点击（home / more 共用）。
+     点击时从最新列表取 theme 详情，保证与 fetch 到的清单一致。 */
+  function renderCards(grid, list, ctx) {
+    if (!grid) return;
+    grid.innerHTML = (list || []).map(t => `
+      <div class="theme-card" data-id="${esc(t.id)}">
+        <div class="theme-card__thumb">
+          <img src="${esc(t.storeimg || '')}" alt="">
+        </div>
+        <div class="theme-card__name">${esc(t.name)}</div>
+      </div>
+    `).join('');
+    grid.querySelectorAll('.theme-card').forEach(el => {
+      el.addEventListener('click', () => {
+        const theme = (list || []).find(t => t.id === el.dataset.id);
+        if (!theme) return;
+        const thumb = el.querySelector('.theme-card__thumb');
+        const rect = (thumb || el).getBoundingClientRect();
+        ctx.push('detail', { theme }, {
+          transition: 'zoom',
+          origin: { x: rect.left, y: rect.top, w: rect.width, h: rect.height },
+        });
+      });
+    });
+  }
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, c =>
@@ -138,7 +192,6 @@
       home: {
         name: 'home',
         render() {
-          const top3 = STORE_THEMES().slice(0, 3);
           return `
             <div class="theme-page">
               <div class="theme-title">主题</div>
@@ -148,16 +201,7 @@
                   <div class="theme-section__title">推荐</div>
                   <div class="theme-section__more" data-more="1">更多 ›</div>
                 </div>
-                <div class="theme-grid">
-                  ${top3.map(t => `
-                    <div class="theme-card" data-id="${esc(t.id)}">
-                      <div class="theme-card__thumb">
-                        <img src="${esc(t.storeimg || '')}" alt="">
-                      </div>
-                      <div class="theme-card__name">${esc(t.name)}</div>
-                    </div>
-                  `).join('')}
-                </div>
+                <div class="theme-grid" id="homeThemeGrid"></div>
               </div>
 
               <div class="theme-mine-entry" data-mine="1">
@@ -167,7 +211,7 @@
             </div>
           `;
         },
-        mount(root, ctx) {
+        async mount(root, ctx) {
           root.querySelector('[data-more]')?.addEventListener('click', () => ctx.push('more'));
           root.querySelector('[data-mine]')?.addEventListener('click', () => {
             /* 拉起设置 → 主题页面 */
@@ -175,59 +219,32 @@
               window.ZhuziAppLauncher?.open('com.openzhuzi.settings', { route: 'themes' });
             } catch (e) { console.error(e); }
           });
-          root.querySelectorAll('.theme-card').forEach(el => {
-            el.addEventListener('click', () => {
-              const theme = STORE_THEMES().find(t => t.id === el.dataset.id);
-              if (!theme) return;
 
-              const thumb = el.querySelector('.theme-card__thumb');
-              const rect = (thumb || el).getBoundingClientRect();
-
-              ctx.push('detail', { theme }, {
-                transition: 'zoom',
-                origin: { x: rect.left, y: rect.top, w: rect.width, h: rect.height },
-              });
-            });
-          });
+          /* 主题市场自行 fetch 列表（不刷新页面） */
+          const grid = root.querySelector('#homeThemeGrid');
+          const list = await fetchStoreThemes(true);
+          if (!grid || !grid.isConnected) return;
+          renderCards(grid, list.slice(0, 3), ctx);
         },
       },
 
       more: {
         name: 'more',
         render() {
-          const all = STORE_THEMES();
           return `
             <div class="theme-page">
               <div class="theme-title">推荐</div>
-              <div class="theme-grid">
-                ${all.map(t => `
-                  <div class="theme-card" data-id="${esc(t.id)}">
-                    <div class="theme-card__thumb">
-                      <img src="${esc(t.storeimg || '')}" alt="">
-                    </div>
-                    <div class="theme-card__name">${esc(t.name)}</div>
-                  </div>
-                `).join('')}
-              </div>
+              <div class="theme-grid" id="moreThemeGrid"></div>
               <div class="theme-end">没有更多了</div>
             </div>
           `;
         },
-        mount(root, ctx) {
-          root.querySelectorAll('.theme-card').forEach(el => {
-            el.addEventListener('click', () => {
-              const theme = STORE_THEMES().find(t => t.id === el.dataset.id);
-              if (!theme) return;
-
-              const thumb = el.querySelector('.theme-card__thumb');
-              const rect = (thumb || el).getBoundingClientRect();
-
-              ctx.push('detail', { theme }, {
-                transition: 'zoom',
-                origin: { x: rect.left, y: rect.top, w: rect.width, h: rect.height },
-              });
-            });
-          });
+        async mount(root, ctx) {
+          /* 主题市场自行 fetch 列表（不刷新页面） */
+          const grid = root.querySelector('#moreThemeGrid');
+          const list = await fetchStoreThemes(true);
+          if (!grid || !grid.isConnected) return;
+          renderCards(grid, list, ctx);
         },
       },
 
@@ -312,6 +329,8 @@
                     version: theme.version, description: theme.description,
                     longdescription: theme.longdescription,
                     src: theme.src, storeimg: theme.storeimg,
+                    /* 保留主题的颜色配置：auto-color 仅 auto 模式生效 */
+                    ...(theme['auto-color'] ? { 'auto-color': theme['auto-color'] } : {}),
                     installedAt: Date.now(),
                   });
                   await setDownloaded(list);
