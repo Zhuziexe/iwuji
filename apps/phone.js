@@ -2,6 +2,16 @@
   const BUNDLE = 'com.openzhuzi.phone';
   const pad2 = n => String(n).padStart(2, '0');
   const PEERJS_CDN = 'https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js';
+
+  /* ICE：PeerJS 默认只带 Google 的 STUN，国内常不可达。
+     这里显式给一份多源列表（按实测延迟从近到远），
+     两端都有公网 IPv6 时直连；IPv4 对称 NAT 仍需 TURN 才能通。 */
+  const ICE_SERVERS = [
+    { urls: 'stun:stun.miwifi.com:3478' },
+    { urls: 'stun:global.stun.twilio.com:3478' },
+    { urls: 'stun:stun.cloudflare.com:3478' },
+    { urls: 'stun:stun.nextcloud.com:443' },
+  ];
   const MAX_DIGITS = 8;
 
   let peerJsPromise = null;
@@ -452,7 +462,7 @@
     S.myPeerId = id;
 
     let peer;
-    try { peer = new window.Peer(id); } catch (e) { console.warn('[phone] new Peer', e); return; }
+    try { peer = new window.Peer(id, { config: { iceServers: ICE_SERVERS } }); } catch (e) { console.warn('[phone] new Peer', e); return; }
     S.peer = peer;
 
     peer.on('open', pid => {
@@ -701,7 +711,7 @@
     name: '电话',
     icon: '../assets/phone.svg',
     initialRoute: 'dialer',
-    version: '2.3.5',
+    version: '2.3.6',
 
     /* 电话是系统常驻应用：onBoot 只在系统开机触发，
        onShutdown 只在系统关机触发（应用自身退出不会调这两个）。 */
