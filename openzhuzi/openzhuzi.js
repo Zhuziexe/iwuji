@@ -3966,10 +3966,15 @@ window.ZhuziLockClock = (function () {
   }
 
   /* 壁纸的真实图片 URL（用于取色）：
-     从实时壁纸 DOM 里的 background url 提取（图片主题自带 url(...)）。
-     CSS 主题没有图片 URL → 取色返回空 → 走白色兜底；
-     需要指定颜色的主题用自身 auto-color 字段（见 themeAutoColor）。 */
+     1) 优先当前主题元信息的 storeimg（CSS 渐变主题也有缩略图，可据此取色）；
+     2) 否则从实时壁纸 DOM 里的 background url 提取（图片主题自带 url(...)）；
+     3) 都没有 → 返回空 → 走白色兜底；
+        需要指定颜色的主题用自身 auto-color 字段（见 themeAutoColor）。 */
   function wallpaperImageUrl() {
+    try {
+      const meta = window.ZhuziTheme?.getMeta?.() || null;
+      if (meta && meta.storeimg) return meta.storeimg;
+    } catch { }
     try {
       const host = document.getElementById('wallpaperHost');
       const html = host?.shadowRoot?.innerHTML || '';
@@ -7320,6 +7325,7 @@ window.ZhuziTheme = (() => {
   let shadow = null;
   let currentId = null;
   let currentDef = null;
+  let currentMeta = null;   /* 当前主题元信息（含 storeimg，供自动取色用） */
 
   const state = {
     view: 'locked',
@@ -7477,6 +7483,7 @@ window.ZhuziTheme = (() => {
       return false;
     }
     currentDef = def;
+    currentMeta = meta;
 
     applyVars(def.vars);
     const host = ensureHost();
@@ -7544,6 +7551,7 @@ window.ZhuziTheme = (() => {
 
     currentDef = null;
     currentId = null;
+    currentMeta = null;
   }
 
   function post(type, payload) {
@@ -7591,6 +7599,8 @@ window.ZhuziTheme = (() => {
     get current() { return currentId; },
     /* 供锁屏时钟读取主题自带的颜色配置（如 auto-color） */
     getDef() { return currentDef; },
+    /* 当前主题元信息（含 storeimg），供自动取色使用 */
+    getMeta() { return currentMeta; },
   };
 })();
 
