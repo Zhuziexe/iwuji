@@ -259,14 +259,14 @@
       "src": "./store-apps/reader.js"
     },
     {
-      "bundle": "com.yangtao.mc",
-      "name": "杨桃MC",
-      "icon": "./assets/mc.svg",
-      "version": "2.9.5",
+      "bundle": "com.yangtao.mining",
+      "name": "杨桃挖矿",
+      "icon": "./assets/mining.svg",
+      "version": "3.1.4",
       "author": "Yangtao",
-      "description": "杨桃MC官方正版",
-      "longdescription": "在iWuji里面玩3D游戏?你的GPU要炸了!",
-      "src": "./store-apps/mc.js",
+      "description": "杨桃挖矿官方正版",
+      "longdescription": "在iWuji里面玩3D挖矿游戏?你的GPU要炸了!",
+      "src": "./store-apps/mining.js",
       "devices": [
         "iwuji"
       ]
