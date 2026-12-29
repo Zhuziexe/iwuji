@@ -18,7 +18,7 @@
           "id": "white",
           "text": "牛逼白",
           "image": "./assets/com.wujinb.wmall/iwuji_white.png",
-          "buyable": false
+          "buyable": true
         },
         {
           "id": "black",
@@ -61,7 +61,7 @@
           "id": "red",
           "text": "牛逼红",
           "image": "./assets/com.wujinb.wmall/iwuji_neo_red.png",
-          "buyable": false
+          "buyable": true
         },
         {
           "id": "white",
@@ -114,7 +114,7 @@
           "id": "blue",
           "text": "牛逼蓝",
           "image": "./assets/com.wujinb.wmall/wujibuds_blue.png",
-          "buyable": false
+          "buyable": true
         }
       ]
     },
@@ -132,7 +132,7 @@
       "name": "iWuji透明保护壳",
       "shop": "iWuji官方旗舰店",
       "price": 39,
-      "buyable": false
+      "buyable": true
     },
     {
       "id": "iwuji_neo_case",
@@ -181,7 +181,7 @@
       "shop": "牛奶玩具官方旗舰店",
       "badge": "新品",
       "price": 12,
-      "buyable": true
+      "buyable": false
     },
     {
       "id": "nb_ball",
