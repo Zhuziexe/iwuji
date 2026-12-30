@@ -18,7 +18,7 @@
           "id": "white",
           "text": "牛逼白",
           "image": "./assets/com.wujinb.wmall/iwuji_white.webp",
-          "buyable": true
+          "buyable": false
         },
         {
           "id": "black",
@@ -114,7 +114,7 @@
           "id": "blue",
           "text": "牛逼蓝",
           "image": "./assets/com.wujinb.wmall/wujibuds_blue.webp",
-          "buyable": true
+          "buyable": false
         }
       ]
     },
@@ -172,7 +172,7 @@
       "name": "吴际牛逼贴纸",
       "shop": "牛奶玩具官方旗舰店",
       "price": 12,
-      "buyable": false
+      "buyable": true
     },
     {
       "id": "nb_sticker_big",
@@ -181,7 +181,7 @@
       "shop": "牛奶玩具官方旗舰店",
       "badge": "新品",
       "price": 12,
-      "buyable": false
+      "buyable": true
     },
     {
       "id": "nb_ball",
