@@ -34,7 +34,7 @@
     name: '地铁图',
     icon: './assets/metromap.svg',
     initialRoute: 'home',
-    version: '1.0.8',
+    version: '1.0.9',
     styles: `
       .mm-page {
         position: absolute;

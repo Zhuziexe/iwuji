@@ -63,7 +63,7 @@
     name: '牛逼新闻',
     icon: ICON_URL,
     initialRoute: 'home',
-    version: '1.0.4',
+    version: '1.0.5',
 
     styles: `
       .nw-page {

@@ -368,7 +368,7 @@
     name: '吴际小鸡',
     icon: ICON_URL,
     initialRoute: 'home',
-    version: '1.2.3',
+    version: '1.2.4',
 
     onBoot() {
       checkPetStatus().catch(() => { });

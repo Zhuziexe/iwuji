@@ -42,7 +42,7 @@
     name: '今天吃什么',
     icon: ICON_URL,
     initialRoute: 'home',
-    version: '1.0.3',
+    version: '1.0.4',
 
     styles: `
       .ew-page {

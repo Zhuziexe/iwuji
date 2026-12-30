@@ -11,7 +11,7 @@
     name: '骰子',
     icon: './assets/dice.svg',
     initialRoute: 'home',
-    version: '1.0.3',
+    version: '1.0.4',
 
     styles: `
       .dice-page {

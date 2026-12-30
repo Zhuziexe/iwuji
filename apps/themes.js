@@ -84,7 +84,7 @@
     name: '主题',
     icon: '../assets/themes.svg',
     initialRoute: 'home',
-    version: '1.0.2',
+    version: '1.0.3',
 
     styles: `
       .theme-page {

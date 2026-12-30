@@ -80,7 +80,7 @@
     bundlename: BUNDLE,
     name: 'AI新闻',
     icon: './assets/aihot.svg',
-    version: '1.0.8',
+    version: '1.0.9',
     initialRoute: 'home',
 
     styles: `

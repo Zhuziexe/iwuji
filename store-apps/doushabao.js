@@ -285,7 +285,7 @@
     name: '豆沙包',
     icon: './assets/doushabao.svg',
     initialRoute: 'home',
-    version: '1.2.6',
+    version: '1.2.7',
     devices: ['iwuji', 'pc'],
 
     styles: `

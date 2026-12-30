@@ -248,7 +248,7 @@
     bundlename: BUNDLE,
     name: '吴际办公',
     icon: './assets/work.svg',
-    version: '1.0.3',
+    version: '1.0.4',
     devices: ['pc', 'iwuji'],
     fileTypes: [
       {

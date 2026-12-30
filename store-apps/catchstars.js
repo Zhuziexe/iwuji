@@ -511,7 +511,7 @@
     name: '接住星星',
     icon: './assets/catchstars.svg',
     initialRoute: 'home',
-    version: '1.0.4',
+    version: '1.0.5',
 
     onBoot() {
     },

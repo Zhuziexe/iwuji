@@ -1045,7 +1045,7 @@
     name: '菠萝打牌',
     icon: './assets/pineapple-dapai.svg',
     initialRoute: 'home',
-    version: '1.0.6',
+    version: '1.0.7',
     author: 'Pineapple',
     description: '竖屏扑克对战，本地 AI 陪练',
     longdescription: '菠萝打牌：2/3 人对战，简单/中等/困难 AI。支持单个、对子、三张、三带一、三带二、顺子、三连对、飞机、炸弹、王炸，困难 AI 会偷看你的手牌。',

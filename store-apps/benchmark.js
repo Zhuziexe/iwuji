@@ -143,7 +143,7 @@
     name: '吴际跑分',
     icon: './assets/benchmark.svg',
     initialRoute: 'main',
-    version: '1.1.2',
+    version: '1.1.3',
 
     styles: `
       .bm-page {

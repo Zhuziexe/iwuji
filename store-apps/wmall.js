@@ -61,7 +61,7 @@
     name: '吴际商城',
     icon: './assets/wmall.svg',
     initialRoute: 'home',
-    version: '1.1.5',
+    version: '1.1.6',
     styles: `
  .wmall-page {
    position: absolute;

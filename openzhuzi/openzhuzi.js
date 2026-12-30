@@ -7628,14 +7628,14 @@ window.ZhuziTheme = (() => {
 
 /* ===== merged: builtin-apps.js ===== */
 const BUILTIN_APPS = [
-    { bundlename: 'com.openzhuzi.phone', name: '电话', icon: './assets/phone.svg', src: 'apps/phone.js', version: '2.3.5', devices: ['iwuji','pc'] },
+    { bundlename: 'com.openzhuzi.phone', name: '电话', icon: './assets/phone.svg', src: 'apps/phone.js', version: '2.3.6', devices: ['iwuji','pc'] },
     { bundlename: 'com.openzhuzi.weather', name: '天气', icon: './assets/weather.svg', src: 'apps/weather.js', version: '1.1.6' },
     { bundlename: 'com.openzhuzi.camera', name: '相机', icon: './assets/camera.svg', src: 'apps/camera.js', version: '1.5.1' },
     { bundlename: 'com.openzhuzi.clock', name: '时钟', icon: './assets/clock.svg', src: 'apps/clock.js', version: '1.1.5' },
     { bundlename: 'com.openzhuzi.settings', name: '设置', icon: './assets/settings.svg', src: 'apps/settings.js', version: '1.2.4' },
     { bundlename: 'com.openzhuzi.photos', name: '图库', icon: './assets/photos.svg', src: 'apps/photos.js', version: '1.4.4' },
     { bundlename: 'com.openzhuzi.recorder', name: '录音机', icon: './assets/recorder.svg', src: 'apps/recorder.js', version: '1.1.1' },
-    { bundlename: 'com.openzhuzi.zhuzigallery', name: '应用市场', icon: './assets/zhuzigallery.svg', src: 'apps/zhuzigallery.js', version: '1.0.8' },
+    { bundlename: 'com.openzhuzi.zhuzigallery', name: '应用市场', icon: './assets/zhuzigallery.svg', src: 'apps/zhuzigallery.js', version: '1.2.0' },
     { bundlename: 'com.openzhuzi.calculator', name: '计算器', icon: './assets/calculator.svg', src: 'apps/calculator.js', version: '1.0.2' },
     { bundlename: 'com.openzhuzi.themes', name: '主题', icon: './assets/themes.svg', src: 'apps/themes.js', version: '1.0.3' },
     { bundlename: 'com.openzhuzi.taskmgr', name: '任务管理器', icon: './assets/taskmgr.svg', src: 'apps/taskmgr.js', version: '1.0.1', devices: ['pc'] },

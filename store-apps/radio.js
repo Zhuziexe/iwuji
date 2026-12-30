@@ -37,7 +37,7 @@
     name: '吴际电台',
     icon: ICON_URL,
     initialRoute: 'home',
-    version: '1.0.2',
+    version: '1.0.3',
 
     onShutdown() {
       if (activeAudio) {

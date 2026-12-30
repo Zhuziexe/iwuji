@@ -60,7 +60,7 @@
     name: '竹子画板',
     icon: './assets/canvas.webp',
     initialRoute: 'home',
-    version: '1.3.4',
+    version: '1.3.5',
     author: 'Zhuzi',
     devices: ['iwuji', 'pc'],
 

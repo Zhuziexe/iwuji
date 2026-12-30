@@ -68,7 +68,7 @@
     name: '备忘录',
     icon: './assets/note.svg',
     initialRoute: 'home',
-    version: '1.2.0',
+    version: '1.2.1',
     /* ★ 生命周期：被杀时释放缓存（后台保留以便快速恢复） */
     onShutdown() {
       notesCache = [];

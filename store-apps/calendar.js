@@ -8,7 +8,7 @@
     name: '日历',
     icon: './assets/calendar.svg',
     initialRoute: 'home',
-    version: '1.0.3',
+    version: '1.0.4',
 
     styles: `
       .cal-page {

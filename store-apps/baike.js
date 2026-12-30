@@ -54,7 +54,7 @@
     name: '牛奶百科',
     icon: ICON_URL,
     initialRoute: 'home',
-    version: '1.1.1',
+    version: '1.1.2',
 
     styles: `
       .bk-page {

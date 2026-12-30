@@ -19,7 +19,7 @@
   'use strict';
 
   const BUNDLE = 'com.wujinb.dafeiyu';
-  const APP_VERSION = '1.0.5';   /* 应用版本：同时用作代码缓存键（?v=） */
+  const APP_VERSION = '1.0.6';   /* 应用版本：同时用作代码缓存键（?v=） */
   /* 资源版本：只在「资源本身变了」时才 +1。
      物理/玩法/UI 改动不该让所有人的 11 张图重下一遍，
      所以它和 APP_VERSION 分开。改图（增删改名/换 CDN 路径）时才动它。 */
