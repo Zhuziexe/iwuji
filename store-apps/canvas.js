@@ -58,7 +58,7 @@
   ZhuziApps.registerInstalled({
     bundlename: BUNDLE,
     name: '竹子画板',
-    icon: './assets/canvas.jpg',
+    icon: './assets/canvas.webp',
     initialRoute: 'home',
     version: '1.3.4',
     author: 'Zhuzi',

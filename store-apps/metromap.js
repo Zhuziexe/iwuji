@@ -15,10 +15,10 @@
   ];
 
   const CITIES = [
-    { id: 'beijing',  name: '北京', file: 'beijing.jpg' },
-    { id: 'qingdao',  name: '青岛', file: 'qingdao.jpg' },
-    { id: 'chengdu',  name: '成都', file: 'chengdu.jpg' },
-    { id: 'shenzhen', name: '深圳', file: 'shenzhen.jpg' },
+    { id: 'beijing',  name: '北京', file: 'beijing.webp' },
+    { id: 'qingdao',  name: '青岛', file: 'qingdao.webp' },
+    { id: 'chengdu',  name: '成都', file: 'chengdu.webp' },
+    { id: 'shenzhen', name: '深圳', file: 'shenzhen.webp' },
   ].map(c => ({
     ...c,
     mapUrls: MAP_MIRRORS.map(fn => fn(c.file)),

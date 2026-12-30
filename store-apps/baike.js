@@ -638,7 +638,7 @@
             videoEl.innerHTML = '';
             summaryEl.innerHTML = `
     <div class="bk-state">
-      <img class="bk-spinner" src="./assets/loading.png" alt="">
+      <img class="bk-spinner" src="./assets/loading.webp" alt="">
       <div class="bk-state__text">正在查询「${escapeHtml(word)}」…</div>
     </div>
   `;

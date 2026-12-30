@@ -1417,7 +1417,7 @@
               <div class="settings-section">
                 <div class="settings-item" data-act="about">
                   <div class="settings-item__icon">
-                    <img src="../assets/com.openzhuzi.settings/iwuji.png" alt="">
+                    <img src="../assets/com.openzhuzi.settings/iwuji.webp" alt="">
                   </div>
                   <span>这台${window.OpenZhuzi.config.devicemodel}</span>
                 </div>

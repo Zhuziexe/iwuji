@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 800 800"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ede9fe"/><stop offset="1" stop-color="#a78bfa"/></linearGradient></defs><rect width="800" height="800" fill="url(#bg)"/><circle cx="688" cy="96" r="176" fill="#ffffff" opacity="0.12"/><circle cx="96" cy="672" r="208" fill="#ffffff" opacity="0.08"/><defs><clipPath id="clip0"><rect x="152" y="152" width="208" height="208" rx="33.28" ry="33.28"/></clipPath></defs><g clip-path="url(#clip0)"><g transform="translate(152 152) scale(0.8125)">
+  <!-- 黄色圆角背景 -->
+  <rect width="256" height="256" fill="#FFC107"/>
+  
+  <!-- 纸张主体（右下角切角） -->
+  <path d="M 76 48 
+           H 180 
+           Q 192 48 192 60 
+           V 145 
+           L 134 216 
+           H 76 
+           Q 64 216 64 204 
+           V 60 
+           Q 64 48 76 48 Z" 
+        fill="#FFFFFF"/>
+  
+  <!-- 翻折的纸角（带圆角） -->
+  <path d="M 187 146 
+           Q 192 145 189 149 
+           L 137 212 
+           Q 134 216 133 211 
+           L 124 165 
+           Q 123 159 128 158 
+           L 187 146 Z" 
+        fill="#FFF3C4"/>
+  
+  <!-- 折痕线 -->
+  <path d="M 192 145 L 134 216" 
+        fill="none" stroke="#FFC107" stroke-width="5" stroke-linecap="round"/>
+  
+  <!-- 备忘录横线 -->
+  <rect x="88" y="88" width="80" height="7" rx="3.5" fill="#FFC107"/>
+  <rect x="88" y="118" width="80" height="7" rx="3.5" fill="#FFC107"/>
+  <rect x="88" y="148" width="56" height="7" rx="3.5" fill="#FFC107"/>
+</g></g><defs><clipPath id="clip1"><rect x="440" y="152" width="208" height="208" rx="33.28" ry="33.28"/></clipPath></defs><g clip-path="url(#clip1)"><image href="data:image/webp;base64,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" x="440" y="152" width="208" height="208" preserveAspectRatio="xMidYMid slice"/></g><defs><clipPath id="clip2"><rect x="152" y="440" width="208" height="208" rx="33.28" ry="33.28"/></clipPath></defs><g clip-path="url(#clip2)"><g transform="translate(152 440) scale(0.8125)">
+  <rect x="0" y="0" width="256" height="256" fill="#d7ece7"/>
+  <text x="128" y="118"
+        font-family="serif"
+        font-size="162"
+        font-weight="700"
+        fill="#146251"
+        text-anchor="middle"
+        dominant-baseline="middle">诗</text>
+  <path d="M 0 168
+           Q 128 192 256 168
+           L 256 256
+           L 0 256
+           Z"
+        fill="#19a98a"/>
+  <text x="128" y="220"
+        font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif"
+        font-size="60"
+        font-weight="600"
+        fill="#ffffff"
+        text-anchor="middle"
+        dominant-baseline="middle">Wuji</text>
+</g></g><defs><clipPath id="clip3"><rect x="440" y="440" width="208" height="208" rx="33.28" ry="33.28"/></clipPath></defs><g clip-path="url(#clip3)"><g transform="translate(440 440) scale(0.8125)">
+  <rect width="256" height="256" fill="#E5342A"/>
+
+  <text x="128" y="152" text-anchor="middle"
+        font-family="ui-sans-serif, -apple-system, 'Segoe UI', Arial, sans-serif"
+        font-size="156" font-weight="700" fill="#ffffff">W</text>
+  <path d="M 0 168
+           Q 128 192 256 168
+           L 256 256
+           L 0 256
+           Z"
+        fill="#9b0086"/>
+  <text x="128" y="232" text-anchor="middle"
+        font-family="ui-sans-serif, -apple-system, 'PingFang SC', 'Segoe UI', Arial, sans-serif"
+        font-size="44" font-weight="700" fill="#ffffff" letter-spacing="0.5">Wuji Office</text>
+</g></g></svg>

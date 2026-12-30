@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 800 800"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e8f5ee"/><stop offset="1" stop-color="#6bbf8f"/></linearGradient></defs><rect width="800" height="800" fill="url(#bg)"/><circle cx="688" cy="96" r="176" fill="#ffffff" opacity="0.12"/><circle cx="96" cy="672" r="208" fill="#ffffff" opacity="0.08"/><defs><clipPath id="clip0"><rect x="152" y="152" width="208" height="208" rx="33.28" ry="33.28"/></clipPath></defs><g clip-path="url(#clip0)"><g transform="translate(152 152) scale(0.8125)">
+  <!-- 背景 -->
+  <rect width="256" height="256" fill="#5BC0EB"/>
+
+  <!-- 书：左右两页，中央书脊 -->
+  <path d="M 128 60
+           C 100 48, 60 50, 44 60
+           L 44 196
+           C 60 186, 100 184, 128 196 Z"
+        fill="#FFFFFF"/>
+
+  <path d="M 128 60
+           C 156 48, 196 50, 212 60
+           L 212 196
+           C 196 186, 156 184, 128 196 Z"
+        fill="#FFFFFF"/>
+
+  <!-- 书脊 -->
+  <rect x="124" y="60" width="8" height="136" rx="2" fill="#5BC0EB"/>
+
+  <!-- 左页文字线 -->
+  <rect x="58" y="84"  width="50" height="7" rx="3.5" fill="#5BC0EB"/>
+  <rect x="58" y="102" width="58" height="7" rx="3.5" fill="#5BC0EB"/>
+  <rect x="58" y="120" width="44" height="7" rx="3.5" fill="#5BC0EB"/>
+  <rect x="58" y="138" width="54" height="7" rx="3.5" fill="#5BC0EB"/>
+
+  <!-- 右页文字线 -->
+  <rect x="148" y="84"  width="50" height="7" rx="3.5" fill="#5BC0EB"/>
+  <rect x="148" y="102" width="58" height="7" rx="3.5" fill="#5BC0EB"/>
+  <rect x="148" y="120" width="44" height="7" rx="3.5" fill="#5BC0EB"/>
+  <rect x="148" y="138" width="54" height="7" rx="3.5" fill="#5BC0EB"/>
+</g></g><defs><clipPath id="clip1"><rect x="440" y="152" width="208" height="208" rx="33.28" ry="33.28"/></clipPath></defs><g clip-path="url(#clip1)"><g transform="translate(440 152) scale(0.8125)">
+  <rect x="0" y="0" width="256" height="256" fill="#d7ece7"/>
+  <text x="128" y="118"
+        font-family="serif"
+        font-size="162"
+        font-weight="700"
+        fill="#146251"
+        text-anchor="middle"
+        dominant-baseline="middle">诗</text>
+  <path d="M 0 168
+           Q 128 192 256 168
+           L 256 256
+           L 0 256
+           Z"
+        fill="#19a98a"/>
+  <text x="128" y="220"
+        font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif"
+        font-size="60"
+        font-weight="600"
+        fill="#ffffff"
+        text-anchor="middle"
+        dominant-baseline="middle">Wuji</text>
+</g></g><defs><clipPath id="clip2"><rect x="152" y="440" width="208" height="208" rx="33.28" ry="33.28"/></clipPath></defs><g clip-path="url(#clip2)"><g transform="translate(152 440) scale(0.8125)">
+  <!-- 背景 -->
+  <rect width="256" height="256" fill="#5BC0EB"/>
+
+  <!-- 放大镜镜片（微弱填充，增强镜片质感） -->
+  <circle cx="108" cy="100" r="52" fill="rgba(255,255,255,0.07)"/>
+
+  <!-- 镜片内知识网络连线 -->
+  <g stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <line x1="86" y1="88" x2="124" y2="82" />
+    <line x1="86" y1="88" x2="108" y2="118" />
+  </g>
+
+  <!-- 镜片内知识节点 -->
+  <circle cx="86" cy="88" r="11" fill="#FFFFFF" />
+  <circle cx="124" cy="82" r="9" fill="#FFFFFF" />
+  <circle cx="108" cy="118" r="8" fill="#FFFFFF" />
+
+  <!-- 放大镜镜框 -->
+  <circle cx="108" cy="100" r="52" stroke="#FFFFFF" stroke-width="16" fill="none"/>
+
+  <!-- 放大镜手柄 -->
+  <line x1="140" y1="132" x2="184" y2="176"
+        stroke="#FFFFFF" stroke-width="18" stroke-linecap="round"/>
+</g></g><defs><clipPath id="clip3"><rect x="440" y="440" width="208" height="208" rx="33.28" ry="33.28"/></clipPath></defs><g clip-path="url(#clip3)"><g transform="translate(440 440) scale(0.8125)">
+  <rect width="256" height="256" fill="#e0b535"/>
+
+  <!-- 报纸 -->
+  <rect x="48" y="56" width="160" height="144" rx="12" fill="#ffffff"/>
+
+  <!-- 头条图片区 -->
+  <rect x="64" y="72" width="72" height="48" rx="6" fill="#e0b535"/>
+  <circle cx="84" cy="88" r="5" fill="#ffffff"/>
+  <rect x="76" y="100" width="48" height="4" rx="2" fill="#ffffff"/>
+  <rect x="76" y="108" width="32" height="4" rx="2" fill="#ffffff"/>
+
+  <!-- 右侧标题 -->
+  <rect x="148" y="76"  width="44" height="8" rx="4" fill="#e0b535"/>
+  <rect x="148" y="92"  width="44" height="6" rx="3" fill="#e0b535" opacity="0.45"/>
+  <rect x="148" y="104" width="32" height="6" rx="3" fill="#e0b535" opacity="0.45"/>
+
+  <!-- 正文行 -->
+  <rect x="64" y="132" width="128" height="6" rx="3" fill="#e0b535" opacity="0.55"/>
+  <rect x="64" y="146" width="128" height="6" rx="3" fill="#e0b535" opacity="0.55"/>
+  <rect x="64" y="160" width="96"  height="6" rx="3" fill="#e0b535" opacity="0.55"/>
+  <rect x="64" y="174" width="72"  height="6" rx="3" fill="#e0b535" opacity="0.55"/>
+</g></g></svg>

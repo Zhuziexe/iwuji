@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 800 800"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe9d6"/><stop offset="1" stop-color="#f59e0b"/></linearGradient></defs><rect width="800" height="800" fill="url(#bg)"/><circle cx="688" cy="96" r="176" fill="#ffffff" opacity="0.12"/><circle cx="96" cy="672" r="208" fill="#ffffff" opacity="0.08"/><defs><clipPath id="clip0"><rect x="152" y="152" width="208" height="208" rx="33.28" ry="33.28"/></clipPath></defs><g clip-path="url(#clip0)"><g transform="translate(152 152) scale(0.8125)">
+  <!-- 圆角背景 -->
+  <rect width="256" height="256" fill="#FFCB3D"/>
+
+  <!-- 热气：三条对称 S 形 -->
+  <g stroke="#1c2536" stroke-width="8" stroke-linecap="round" fill="none">
+    <path d="M99 120 Q 107 108 99 96 Q 91 84 99 72"/>
+    <path d="M128 114 Q 136 102 128 90 Q 120 78 128 66"/>
+    <path d="M157 120 Q 165 108 157 96 Q 149 84 157 72"/>
+  </g>
+
+  <!-- 碗身：只画下半段，避免和碗口线打架 -->
+  <path d="M60 152 C 60 194, 88 214, 128 214 C 168 214, 196 194, 196 152"
+        fill="#ffffff" stroke="#1c2536" stroke-width="8" stroke-linecap="round"/>
+
+  <!-- 碗口 -->
+  <ellipse cx="128" cy="152" rx="68" ry="14"
+           fill="#ffffff" stroke="#1c2536" stroke-width="8"/>
+</g></g><defs><clipPath id="clip1"><rect x="440" y="152" width="208" height="208" rx="33.28" ry="33.28"/></clipPath></defs><g clip-path="url(#clip1)"><g transform="translate(440 152) scale(0.8125)">
+  <!-- 背景 -->
+  <rect width="256" height="256" fill="#5BC0EB"/>
+
+  <!-- 锅盖提手 -->
+  <rect x="112" y="66" width="32" height="16" rx="8" fill="#FFFFFF"/>
+
+  <!-- 锅盖（圆顶弧形） -->
+  <path d="M 58 110 Q 58 74 128 74 Q 198 74 198 110 Z" fill="#FFFFFF"/>
+
+  <!-- 锅身（桶形，上下同宽，底部圆润） -->
+  <path d="M 64 116 L 192 116 L 192 178 Q 192 208 128 208 Q 64 208 64 178 Z" fill="#FFFFFF"/>
+
+  <!-- 左侧耳把手（变细 + 上移） -->
+  <path d="M 64 128 Q 40 128 40 140 Q 40 152 64 152 Z" fill="#FFFFFF"/>
+
+  <!-- 右侧耳把手（变细 + 上移） -->
+  <path d="M 192 128 Q 216 128 216 140 Q 216 152 192 152 Z" fill="#FFFFFF"/>
+</g></g><defs><clipPath id="clip2"><rect x="152" y="440" width="208" height="208" rx="33.28" ry="33.28"/></clipPath></defs><g clip-path="url(#clip2)"><g transform="translate(152 440) scale(0.8125)">
+  <defs>
+    <!-- 杯身形状，用作水面的裁剪路径 -->
+    <clipPath id="i2-dwCupClip">
+      <path d="M80 70 L176 70 L164 210 Q162 222 150 222 L106 222 Q94 222 92 210 Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- 浅蓝背景铺满 -->
+  <rect width="256" height="256" fill="#7EC3FF"/>
+
+  <!-- 水：白色实心矩形，用裁剪路径限制在杯身内 -->
+  <rect x="0" y="128" width="256" height="200"
+        fill="#ffffff" clip-path="url(#i2-dwCupClip)"/>
+
+  <!-- 玻璃杯：白色描边，不填充 -->
+  <path d="M80 70 L176 70 L164 210 Q162 222 150 222 L106 222 Q94 222 92 210 Z"
+        fill="none"
+        stroke="#ffffff"
+        stroke-width="8"
+        stroke-linejoin="round"
+        stroke-linecap="round"/>
+</g></g><defs><clipPath id="clip3"><rect x="440" y="440" width="208" height="208" rx="33.28" ry="33.28"/></clipPath></defs><g clip-path="url(#clip3)"><g transform="translate(440 440) scale(0.8125)">
+  <rect width="256" height="256" fill="#00A2E8"/>
+
+  <text x="128" y="118"
+        font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif"
+        font-size="162"
+        font-weight="700"
+        fill="#ffffff"
+        text-anchor="middle"
+        dominant-baseline="middle">W</text>
+
+  <text x="128" y="216"
+        font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif"
+        font-size="60"
+        font-weight="600"
+        fill="#ffffff"
+        text-anchor="middle"
+        dominant-baseline="middle">WMALL</text>
+</g></g></svg>

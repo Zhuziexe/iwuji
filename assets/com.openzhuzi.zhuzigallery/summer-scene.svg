@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 800 800"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1d6"/><stop offset="1" stop-color="#f6b26b"/></linearGradient></defs><rect width="800" height="800" fill="url(#bg)"/><circle cx="688" cy="96" r="176" fill="#ffffff" opacity="0.12"/><circle cx="96" cy="672" r="208" fill="#ffffff" opacity="0.08"/><defs><clipPath id="clip0"><rect x="152" y="152" width="208" height="208" rx="33.28" ry="33.28"/></clipPath></defs><g clip-path="url(#clip0)"><g transform="translate(152 152) scale(0.8125)">
+  <rect x="0" y="0" width="256" height="256" fill="#ffb56b"/>
+
+  <rect x="52" y="68" width="152" height="140" rx="22" ry="22" fill="#ffffff"/>
+
+  <path d="M52 90 Q52 68 74 68 L182 68 Q204 68 204 90 L204 104 L52 104 Z"
+        fill="#d68f3f"/>
+
+  <rect x="86"  y="52" width="10" height="26" rx="5" fill="#ffffff"/>
+  <rect x="160" y="52" width="10" height="26" rx="5" fill="#ffffff"/>
+
+  <g fill="#d68f3f">
+    <circle cx="86"  cy="130" r="8"/>
+    <circle cx="128" cy="130" r="8"/>
+    <circle cx="170" cy="130" r="8"/>
+
+    <circle cx="86"  cy="164" r="8"/>
+    <circle cx="128" cy="164" r="8"/>
+    <circle cx="170" cy="164" r="8"/>
+
+    <circle cx="86"  cy="194" r="6" opacity="0.55"/>
+    <circle cx="128" cy="194" r="6" opacity="0.55"/>
+    <circle cx="170" cy="194" r="6" opacity="0.55"/>
+  </g>
+</g></g><defs><clipPath id="clip1"><rect x="440" y="152" width="208" height="208" rx="33.28" ry="33.28"/></clipPath></defs><g clip-path="url(#clip1)"><g transform="translate(440 152) scale(0.8125)">
+  <defs>
+    <!-- 杯身形状，用作水面的裁剪路径 -->
+    <clipPath id="i1-dwCupClip">
+      <path d="M80 70 L176 70 L164 210 Q162 222 150 222 L106 222 Q94 222 92 210 Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- 浅蓝背景铺满 -->
+  <rect width="256" height="256" fill="#7EC3FF"/>
+
+  <!-- 水：白色实心矩形，用裁剪路径限制在杯身内 -->
+  <rect x="0" y="128" width="256" height="200"
+        fill="#ffffff" clip-path="url(#i1-dwCupClip)"/>
+
+  <!-- 玻璃杯：白色描边，不填充 -->
+  <path d="M80 70 L176 70 L164 210 Q162 222 150 222 L106 222 Q94 222 92 210 Z"
+        fill="none"
+        stroke="#ffffff"
+        stroke-width="8"
+        stroke-linejoin="round"
+        stroke-linecap="round"/>
+</g></g><defs><clipPath id="clip2"><rect x="152" y="440" width="208" height="208" rx="33.28" ry="33.28"/></clipPath></defs><g clip-path="url(#clip2)"><g transform="translate(152 440) scale(0.8125)">
+  <rect width="256" height="256" fill="#ffff92"/>
+  <circle cx="128" cy="128" r="86"
+          fill="#ffd93b"
+          stroke="#000000"
+          stroke-width="8"/>
+  <circle cx="98" cy="106" r="11"
+          fill="#000000"/>
+  <circle cx="158" cy="106" r="11"
+          fill="#000000"/>
+  <path d="M86 130 Q128 206 170 130"
+        fill="none"
+        stroke="#000000"
+        stroke-width="10"
+        stroke-linecap="round"/>
+</g></g><defs><clipPath id="clip3"><rect x="440" y="440" width="208" height="208" rx="33.28" ry="33.28"/></clipPath></defs><g clip-path="url(#clip3)"><g transform="translate(440 440) scale(0.8125)">
+  <!-- 黄色圆角背景 -->
+  <rect width="256" height="256" fill="#FFC107"/>
+  
+  <!-- 纸张主体（右下角切角） -->
+  <path d="M 76 48 
+           H 180 
+           Q 192 48 192 60 
+           V 145 
+           L 134 216 
+           H 76 
+           Q 64 216 64 204 
+           V 60 
+           Q 64 48 76 48 Z" 
+        fill="#FFFFFF"/>
+  
+  <!-- 翻折的纸角（带圆角） -->
+  <path d="M 187 146 
+           Q 192 145 189 149 
+           L 137 212 
+           Q 134 216 133 211 
+           L 124 165 
+           Q 123 159 128 158 
+           L 187 146 Z" 
+        fill="#FFF3C4"/>
+  
+  <!-- 折痕线 -->
+  <path d="M 192 145 L 134 216" 
+        fill="none" stroke="#FFC107" stroke-width="5" stroke-linecap="round"/>
+  
+  <!-- 备忘录横线 -->
+  <rect x="88" y="88" width="80" height="7" rx="3.5" fill="#FFC107"/>
+  <rect x="88" y="118" width="80" height="7" rx="3.5" fill="#FFC107"/>
+  <rect x="88" y="148" width="56" height="7" rx="3.5" fill="#FFC107"/>
+</g></g></svg>

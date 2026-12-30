@@ -2,7 +2,7 @@
   const BUNDLE = 'com.wujinb.news';
   const API_URL = 'https://xiaoapi.cn/v1/zs_xw.php';
   const ICON_URL = './assets/news.svg';
-  const LOADING_URL = './assets/loading.png';
+  const LOADING_URL = './assets/loading.webp';
   const REQUEST_TIMEOUT = 10000;
 
   function escapeHtml(s) {

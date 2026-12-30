@@ -266,10 +266,21 @@ window.ZhuziNavigation = class ZhuziNavigation {
       },
 
       zoom: {
-        enter(el, origin) {
-          if (!origin) return ZhuziNavigation.TRANSITIONS.fade.enter(el);
+        enter(el, origin, opts) {
+          if (!origin && !(opts && opts.play)) {
+            return ZhuziNavigation.TRANSITIONS.fade.enter(el);
+          }
           const host = el.parentElement;
           const hostRect = host.getBoundingClientRect();
+          /* 没有 origin 但声明了 play：用宿主中心缩放作为默认起点，保证播放 zoom */
+          if (!origin) {
+            origin = {
+              x: hostRect.left + hostRect.width * 0.15,
+              y: hostRect.top + hostRect.height * 0.15,
+              w: hostRect.width * 0.7,
+              h: hostRect.height * 0.7,
+            };
+          }
           const sx = origin.w / hostRect.width;
           const sy = origin.h / hostRect.height;
           const tx = origin.x - hostRect.left;
@@ -305,10 +316,20 @@ window.ZhuziNavigation = class ZhuziNavigation {
           }, 420);
         },
 
-        exit(el, origin) {
-          if (!origin) return ZhuziNavigation.TRANSITIONS.fade.exit(el);
+        exit(el, origin, opts) {
+          if (!origin && !(opts && opts.play)) {
+            return ZhuziNavigation.TRANSITIONS.fade.exit(el);
+          }
           const host = el.parentElement;
           const hostRect = host.getBoundingClientRect();
+          if (!origin) {
+            origin = {
+              x: hostRect.left + hostRect.width * 0.15,
+              y: hostRect.top + hostRect.height * 0.15,
+              w: hostRect.width * 0.7,
+              h: hostRect.height * 0.7,
+            };
+          }
           const sx = origin.w / hostRect.width;
           const sy = origin.h / hostRect.height;
           const tx = origin.x - hostRect.left;
@@ -362,7 +383,7 @@ window.ZhuziNavigation = class ZhuziNavigation {
      选项新增 onResult：(result, data) => void
      当本页面被 pop 时，把 result 回传给调用方
      --------------------------------------------------------- */
-  push(routeOrName, data = {}, { animate = true, transition, origin, onResult } = {}) {
+  push(routeOrName, data = {}, { animate = true, transition, origin, transitionOpts, onResult } = {}) {
     const route = typeof routeOrName === 'string'
       ? this.routes[routeOrName]
       : routeOrName;
@@ -412,7 +433,7 @@ window.ZhuziNavigation = class ZhuziNavigation {
     if (animate) {
       el.style.willChange = 'transform, opacity';
 
-      try { t.enter(el, origin); }
+      try { t.enter(el, origin, transitionOpts); }
       catch (e) { console.error('[ZhuziNavigation] enter', type, e); }
 
       setTimeout(() => {
@@ -430,6 +451,7 @@ window.ZhuziNavigation = class ZhuziNavigation {
       _mountRaf: 0,
       transitionType: type,
       transitionOrigin: origin || null,
+      transitionOpts: transitionOpts || null,
       onResult: typeof onResult === 'function' ? onResult : null,
     };
     this.stack.push(item);
@@ -515,7 +537,7 @@ window.ZhuziNavigation = class ZhuziNavigation {
     /* ★ 用该次 push 时的转场类型做反向动画 */
     const t = this._getTransition(cur.transitionType);
     cur.element.style.willChange = 'transform, opacity';
-    try { t.exit(cur.element, cur.transitionOrigin); }
+    try { t.exit(cur.element, cur.transitionOrigin, cur.transitionOpts); }
     catch (e) { console.error('[ZhuziNavigation] exit', e); }
 
     /* 留足退出动画时间再移除 */

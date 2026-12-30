@@ -667,7 +667,7 @@
 
               <div class="rail-loading" id="railLoading">
                 <img class="rail-loading__img"
-                     src="./assets/loading.png"
+                     src="./assets/loading.webp"
                      alt="">
                 <div class="rail-loading__text">加载中</div>
               </div>
