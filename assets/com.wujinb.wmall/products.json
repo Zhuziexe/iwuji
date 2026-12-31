@@ -73,7 +73,7 @@
           "id": "purple",
           "text": "牛逼紫",
           "image": "./assets/com.wujinb.wmall/iwuji_neo_purple.webp",
-          "buyable": true
+          "buyable": false
         }
       ],
       "specs": [
@@ -114,7 +114,7 @@
           "id": "blue",
           "text": "牛逼蓝",
           "image": "./assets/com.wujinb.wmall/wujibuds_blue.webp",
-          "buyable": false
+          "buyable": true
         }
       ]
     },
@@ -140,7 +140,7 @@
       "name": "iWuji Neo透明保护壳",
       "shop": "iWuji官方旗舰店",
       "price": 39,
-      "buyable": true
+      "buyable": false
     },
     {
       "id": "iwuji_glass",
